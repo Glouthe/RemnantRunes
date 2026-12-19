@@ -1,6 +1,6 @@
 # RemnantRunes
 
-Community plugin for GameHelper 3.0.9. Custom GameHelper plugin. Recipe data by [PoE2DB](https://poe2db.tw/Runeshape_Combinations).
+Community plugin for GameHelper 3.0.10. Custom GameHelper plugin. Recipe data by [PoE2DB](https://poe2db.tw/Runeshape_Combinations).
 
 Install in GameHelper with Plugins > Add from GitHub using this repository URL. Downloadable releases contain the plugin DLL and plugin.json.
 
@@ -17,3 +17,4 @@ The Publish release workflow builds against the selected GameHelper version and 
 World predictions use the pre-inscribed rune's exact socket position, the observed Remnant recipe family, the socket capacity, and the area level. Only enabled rune tiers in a gold propagation slot qualify for KEEP or highlights. When a reroll has already been used, low-value confirmed options display PASS. Visible recipe rows are matched by the complete rune sequence and exact gold index when the in-game recipe panel is open. Missing or ambiguous family data displays CHECK rather than guessing across unrelated recipes.
 
 Recipe sequences and level limits: [PoE2DB](https://poe2db.tw/Runeshape_Combinations). Observed family membership and seed locations: [CraftyXII's community research](https://www.reddit.com/r/PathOfExile2/comments/1w1xunr/better_data_this_time/) and [recipe family data](https://docs.google.com/spreadsheets/d/1rNbiMgQt_sDfJ4-Pku8OS5vzD4AJ5MD5UgXhRe6ZHFs/edit?gid=398243269). The embedded family lookup is a community-derived snapshot; in-game rows take precedence when readable.
+
