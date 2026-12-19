@@ -56,7 +56,7 @@ internal sealed class GameHelperRemnantMemory : IRemnantMemory
 
 internal sealed record RuneSocket(nint Address, nint IconAddress, RuneDefinition? Rune, bool Propagates, bool Unresolved);
 internal sealed record RemnantBar(nint Address, uint EntityId, IReadOnlyList<RuneSocket> Sockets);
-internal sealed record RecipeRuneMarker(nint Address, RuneDefinition Rune);
+internal sealed record RecipeRuneMarker(nint Address, RuneDefinition Rune, int GoldIndex, RuneDefinition[] Runes);
 
 internal sealed class RuneUiReader(IRemnantMemory memory)
 {
@@ -92,7 +92,7 @@ internal sealed class RuneUiReader(IRemnantMemory memory)
                     var children = Children(slot.ChildrensPtr, 16);
                     if (children.Length < 2) continue;
                     bool gold = false;
-                    var icons = new List<RecipeRuneMarker>();
+                    var icons = new List<(nint Address, RuneDefinition Rune)>();
                     foreach (nint child in children)
                     {
                         if (!TryElement(child, out _)) continue;
@@ -101,7 +101,8 @@ internal sealed class RuneUiReader(IRemnantMemory memory)
                         if (RuneCatalog.FromIcon(texture) is { } rune) icons.Add(new(child, rune));
                     }
                     // Only associate a gold frame with a single rune in its own UI slot.
-                    if (gold && icons.Count == 1) result.TryAdd(icons[0].Address, icons[0]);
+                    if (gold && icons.Count == 1 && TryReadRecipeSequence(candidate, out var sequence, out int goldIndex))
+                        result.TryAdd(icons[0].Address, new(icons[0].Address, icons[0].Rune, goldIndex, sequence));
                 }
                 if (result.Count > 0) break;
             }
@@ -112,6 +113,37 @@ internal sealed class RuneUiReader(IRemnantMemory memory)
 
     internal bool IsCurrent(RecipeRuneMarker marker) => TryElement(marker.Address, out _)
         && RuneCatalog.FromIcon(ReadTexture(marker.Address, out _)) == marker.Rune;
+
+    private bool TryReadRecipeSequence(nint goldSlot, out RuneDefinition[] sequence, out int goldIndex)
+    {
+        sequence = [];
+        goldIndex = -1;
+        if (!TryElement(goldSlot, out var gold)) return false;
+        nint branch = goldSlot;
+        nint parent = gold.ParentPtr;
+        for (int depth = 0; depth < 3 && TryElement(parent, out var row); depth++)
+        {
+            var runes = new List<RuneDefinition>();
+            int index = -1;
+            foreach (nint child in Children(row.ChildrensPtr, 32))
+            {
+                var icons = VisibleTree(child, 24).Select(address => RuneCatalog.FromIcon(ReadTexture(address, out _)))
+                    .Where(rune => rune != null).ToArray();
+                if (icons.Length != 1) continue;
+                if (child == branch) index = runes.Count;
+                runes.Add(icons[0]!);
+            }
+            if (index >= 0 && runes.Count is >= 2 and <= 10)
+            {
+                sequence = runes.ToArray();
+                goldIndex = index;
+                return true;
+            }
+            branch = parent;
+            parent = row.ParentPtr;
+        }
+        return false;
+    }
 
     private IEnumerable<nint> VisibleTree(nint root, int limit)
     {
@@ -171,11 +203,13 @@ internal sealed class RuneUiReader(IRemnantMemory memory)
             bool propagates = false, unresolved = slotData.ChildrensPtr.TotalElements(8) != parts.Length;
             foreach (nint child in parts)
             {
-                if (!TryElement(child, out var childData) || childData.ParentPtr != slot)
+                if (!TryRawElement(child, out var childData) || childData.ParentPtr != slot)
                 {
                     unresolved = true;
                     continue;
                 }
+                // The client retains hidden rune icons and frames in empty socket elements.
+                if (!UiElementBaseFuncs.IsVisibleChecker(childData.Flags)) continue;
                 string texture = ReadTexture(child, out bool hasResource);
                 if (texture == "RunePropagation")
                 {
@@ -190,9 +224,8 @@ internal sealed class RuneUiReader(IRemnantMemory memory)
                     continue;
                 }
                 // A gold propagation slot may contain a rune_icon placeholder with a null texture.
-                if (hasResource && ((memory.TryRead(child + ElementNameOffset, out nint name)
-                    && ReadWideString(name, 32) == "rune_icon")
-                    || (childData.UnscaledSize.X is >= 50 and <= 70 && childData.UnscaledSize.Y is >= 50 and <= 70))) unresolved = true;
+                if (hasResource && texture.StartsWith("Remnant", StringComparison.Ordinal)
+                    && memory.TryRead(child + ElementNameOffset, out nint name) && ReadWideString(name, 32) == "rune_icon") unresolved = true;
             }
             sockets.Add(new(slot, iconAddress, rune, propagates, unresolved));
         }
@@ -202,9 +235,13 @@ internal sealed class RuneUiReader(IRemnantMemory memory)
 
     private bool TryElement(nint address, out UiElementBaseOffset data)
     {
+        return TryRawElement(address, out data) && UiElementBaseFuncs.IsVisibleChecker(data.Flags);
+    }
+
+    private bool TryRawElement(nint address, out UiElementBaseOffset data)
+    {
         data = default;
-        return ValidPointer(address) && memory.TryRead(address, out data) && data.Self == address
-            && UiElementBaseFuncs.IsVisibleChecker(data.Flags);
+        return ValidPointer(address) && memory.TryRead(address, out data) && data.Self == address;
     }
 
     private nint[] Children(StdVector vector, int limit)

@@ -53,6 +53,7 @@ public sealed class RemnantRuneSettings : IPSettings
         RuneTier.SS => ShowSS, RuneTier.S => ShowS, RuneTier.A => ShowA,
         RuneTier.B => ShowB, RuneTier.C => ShowC, _ => false
     };
+    internal bool IsPreferred(RuneDefinition rune) => Shows(TierFor(rune));
     internal Vector4 Color(RuneTier tier) => tier switch
     {
         RuneTier.SS => SSColor, RuneTier.S => SColor, RuneTier.A => AColor,

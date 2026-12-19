@@ -11,5 +11,6 @@
     <Reference Include="GameOffsets" HintPath="$(GameHelperRoot)/GameOffsets.dll" Private="false" />
     <Reference Include="ImGui.NET" HintPath="$(GameHelperRoot)/ImGui.NET.dll" Private="false" />
     <EmbeddedResource Include="RuneshapeRecipes.json" />
+    <EmbeddedResource Include="RuneshapeFamilies.json" />
   </ItemGroup>
 </Project>

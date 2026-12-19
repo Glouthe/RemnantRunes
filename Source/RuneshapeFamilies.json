@@ -1,0 +1,898 @@
+[
+  {
+    "SeedId": "Power",
+    "SeedIndex": 2,
+    "MaxSlots": 10,
+    "RecipeNames": [
+      "Aldur's Legacy",
+      "Divine Orb",
+      "Divine Orb x10",
+      "Divine Orb x2",
+      "Divine Orb x3",
+      "Medved's Boon",
+      "Olroth's Boon",
+      "Uhtred's Boon",
+      "Vorana's Boon"
+    ]
+  },
+  {
+    "SeedId": "Cyclonic",
+    "SeedIndex": 0,
+    "MaxSlots": 9,
+    "RecipeNames": [
+      "Concussive Runes",
+      "Conductive Runes",
+      "Conductive Runes (Level 20)",
+      "Detonate Living",
+      "Detonate Living (Level 20)",
+      "Eternal March",
+      "Eternal March (Level 20)",
+      "Fragments Of The Past",
+      "Fragments Of The Past (Level 20)",
+      "Frostflame Nova",
+      "Frostflame Nova (Level 20)",
+      "Orb of Annulment",
+      "Orb of Annulment x2",
+      "Orb of Annulment x3",
+      "Repulsion",
+      "Repulsion (Level 20)",
+      "Verisium Pile"
+    ]
+  },
+  {
+    "SeedId": "Adaptive",
+    "SeedIndex": 0,
+    "MaxSlots": 9,
+    "RecipeNames": [
+      "5x Random Currency",
+      "Chaos Orb",
+      "Chaos Orb x2",
+      "Chaos Orb x3",
+      "Exalted Orb",
+      "Exalted Orb x2",
+      "Exalted Orb x3",
+      "Mystic Alloy",
+      "Orb of Alchemy",
+      "Orb of Alchemy x3",
+      "Perfect Chaos Orb",
+      "Perfect Chaos Orb x3",
+      "Perfect Exalted Orb",
+      "Perfect Exalted Orb x3",
+      "Perfect Orb of Augmentation",
+      "Perfect Orb of Augmentation x3",
+      "Perfect Orb of Transmutation",
+      "Perfect Orb of Transmutation x3",
+      "Regal Orb",
+      "Sovereign Alloy",
+      "Swift Alloy"
+    ]
+  },
+  {
+    "SeedId": "Power",
+    "SeedIndex": 5,
+    "MaxSlots": 9,
+    "RecipeNames": [
+      "Olroth's Saga",
+      "Perfect Chaos Orb x3"
+    ]
+  },
+  {
+    "SeedId": "Power",
+    "SeedIndex": 6,
+    "MaxSlots": 9,
+    "RecipeNames": [
+      "Perfect Exalted Orb x3"
+    ]
+  },
+  {
+    "SeedId": "Power",
+    "SeedIndex": 3,
+    "MaxSlots": 9,
+    "RecipeNames": [
+      "Perfect Chaos Orb",
+      "Perfect Exalted Orb",
+      "Very Rare Unique item"
+    ]
+  },
+  {
+    "SeedId": "Fire",
+    "SeedIndex": 0,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Blacksmith's Whetstone x2",
+      "Blazing Flux",
+      "Lesser Desert Rune",
+      "Lesser Robust Rune"
+    ]
+  },
+  {
+    "SeedId": "Vision",
+    "SeedIndex": 5,
+    "MaxSlots": 8,
+    "RecipeNames": [
+      "Katla's Gloom",
+      "Perfect Orb of Augmentation x3"
+    ]
+  },
+  {
+    "SeedId": "Bloodletting",
+    "SeedIndex": 6,
+    "MaxSlots": 8,
+    "RecipeNames": [
+      "Perfect Orb of Augmentation x3",
+      "The Runebinder's Alloy"
+    ]
+  },
+  {
+    "SeedId": "Rebirth",
+    "SeedIndex": 7,
+    "MaxSlots": 8,
+    "RecipeNames": [
+      "Perfect Orb of Augmentation x3",
+      "Thrud's Might"
+    ]
+  },
+  {
+    "SeedId": "Fire",
+    "SeedIndex": 3,
+    "MaxSlots": 8,
+    "RecipeNames": [
+      "Perfect Orb of Augmentation x3",
+      "Vorana's Carnage"
+    ]
+  },
+  {
+    "SeedId": "Tempest",
+    "SeedIndex": 3,
+    "MaxSlots": 8,
+    "RecipeNames": [
+      "Kolr's Hunt",
+      "Perfect Orb of Transmutation x3"
+    ]
+  },
+  {
+    "SeedId": "Life",
+    "SeedIndex": 5,
+    "MaxSlots": 8,
+    "RecipeNames": [
+      "Medved's Tending",
+      "Perfect Orb of Transmutation x3"
+    ]
+  },
+  {
+    "SeedId": "Moon",
+    "SeedIndex": 6,
+    "MaxSlots": 8,
+    "RecipeNames": [
+      "Perfect Orb of Transmutation x3",
+      "The Runefather's Alloy"
+    ]
+  },
+  {
+    "SeedId": "Cold",
+    "SeedIndex": 7,
+    "MaxSlots": 8,
+    "RecipeNames": [
+      "Perfect Orb of Transmutation x3",
+      "Uhtred's Sidereus"
+    ]
+  },
+  {
+    "SeedId": "Moon",
+    "SeedIndex": 3,
+    "MaxSlots": 8,
+    "RecipeNames": [
+      "Greater Regal Orb x3",
+      "Medved's Saga",
+      "Perfect Regal Orb x3",
+      "Serle's Triumph"
+    ]
+  },
+  {
+    "SeedId": "Bond",
+    "SeedIndex": 1,
+    "MaxSlots": 8,
+    "RecipeNames": [
+      "Katla's Gloom",
+      "Kolr's Hunt",
+      "Medved's Tending",
+      "Thane Girt's Rune of Wildness",
+      "Thane Grannell's Rune of Mastery",
+      "Thane Leld's Rune of Spring",
+      "Thane Myrk's Rune of Summer",
+      "Thrud's Might",
+      "Uhtred's Sidereus",
+      "Vorana's Carnage"
+    ]
+  },
+  {
+    "SeedId": "Vision",
+    "SeedIndex": 1,
+    "MaxSlots": 7,
+    "RecipeNames": [
+      "Adept Rune",
+      "Aldur's Saga",
+      "Artificer's Orb x2",
+      "Artificer's Orb x3",
+      "Greater Adept Rune",
+      "Greater Resolve Rune",
+      "Greater Robust Rune",
+      "Medved's Saga",
+      "Olroth's Saga",
+      "Resolve Rune",
+      "Robust Rune",
+      "Uhtred's Saga",
+      "Vorana's Saga"
+    ]
+  },
+  {
+    "SeedId": "Wisdom",
+    "SeedIndex": 0,
+    "MaxSlots": 7,
+    "RecipeNames": [
+      "Aldur's Saga",
+      "Astrid's Creativity",
+      "Cadigan's Epiphany"
+    ]
+  },
+  {
+    "SeedId": "Adaptive",
+    "SeedIndex": 3,
+    "MaxSlots": 7,
+    "RecipeNames": [
+      "Astrid's Creativity",
+      "Celestial Alloy"
+    ]
+  },
+  {
+    "SeedId": "Soul",
+    "SeedIndex": 5,
+    "MaxSlots": 7,
+    "RecipeNames": [
+      "Cadigan's Epiphany",
+      "Celestial Alloy"
+    ]
+  },
+  {
+    "SeedId": "Toxic",
+    "SeedIndex": 1,
+    "MaxSlots": 7,
+    "RecipeNames": [
+      "Betrayal of Aldur",
+      "Fenumus' Rune of Agony",
+      "Fenumus' Rune of Draining",
+      "Fenumus' Rune of Spinning"
+    ]
+  },
+  {
+    "SeedId": "Soul",
+    "SeedIndex": 0,
+    "MaxSlots": 7,
+    "RecipeNames": [
+      "Betrayal of Aldur",
+      "Breath of Aldur",
+      "Ire of Aldur",
+      "Passion of Aldur"
+    ]
+  },
+  {
+    "SeedId": "Cold",
+    "SeedIndex": 1,
+    "MaxSlots": 7,
+    "RecipeNames": [
+      "Breath of Aldur",
+      "Courtesan Mannan's Rune of Cruelty",
+      "Lady Hestra's Rune of Winter",
+      "Lesser Inspiration Rune",
+      "Lesser Stone Rune",
+      "Orb of Transmutation"
+    ]
+  },
+  {
+    "SeedId": "Lightning",
+    "SeedIndex": 1,
+    "MaxSlots": 7,
+    "RecipeNames": [
+      "Ire of Aldur"
+    ]
+  },
+  {
+    "SeedId": "Fire",
+    "SeedIndex": 1,
+    "MaxSlots": 7,
+    "RecipeNames": [
+      "Greater Orb of Transmutation x3",
+      "Mind Rune",
+      "Passion of Aldur",
+      "Uncut Skill Gem",
+      "Uncut Skill Gem (Level 19)",
+      "Ward Rune"
+    ]
+  },
+  {
+    "SeedId": "Rebirth",
+    "SeedIndex": 1,
+    "MaxSlots": 7,
+    "RecipeNames": [
+      "Adaptive Alloy",
+      "Celestial Alloy",
+      "Cyclonic Alloy",
+      "Expansive Alloy",
+      "Mystic Alloy",
+      "Orb of Alchemy",
+      "Prismatic Alloy",
+      "Protective Alloy",
+      "Runic Alloy x2",
+      "Sovereign Alloy",
+      "Swift Alloy",
+      "The Runebinder's Alloy",
+      "The Runefather's Alloy",
+      "Transcendent Alloy"
+    ]
+  },
+  {
+    "SeedId": "Momentum",
+    "SeedIndex": 2,
+    "MaxSlots": 7,
+    "RecipeNames": [
+      "Transcendent Alloy"
+    ]
+  },
+  {
+    "SeedId": "Lightning",
+    "SeedIndex": 0,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Arcanist's Etcher x2",
+      "Crackling Flux",
+      "Lesser Resolve Rune",
+      "Lesser Storm Rune"
+    ]
+  },
+  {
+    "SeedId": "Cold",
+    "SeedIndex": 0,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Armourer's Scrap x2",
+      "Chilling Flux",
+      "Lesser Adept Rune",
+      "Lesser Glacial Rune"
+    ]
+  },
+  {
+    "SeedId": "Prismatic",
+    "SeedIndex": 2,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Artificer's Orb x3",
+      "Blazing Flux",
+      "Chilling Flux",
+      "Crackling Flux",
+      "Orb of Alchemy",
+      "Runic Alloy x2"
+    ]
+  },
+  {
+    "SeedId": "Electrocuting",
+    "SeedIndex": 2,
+    "MaxSlots": 5,
+    "RecipeNames": [
+      "Greater Orb of Augmentation x3",
+      "Uncut Skill Gem (Level 19)",
+      "Warding Rune of Courage",
+      "Warding Rune of Desperation",
+      "Warding Rune of Disintegration",
+      "Warding Rune of Nourishment",
+      "Warding Rune of Protection",
+      "Warding Rune of Reinforcement"
+    ]
+  },
+  {
+    "SeedId": "Sky",
+    "SeedIndex": 2,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Countess Seske's Rune of Archery",
+      "Masterwork Rune",
+      "Perfect Orb of Augmentation",
+      "Perfect Orb of Transmutation"
+    ]
+  },
+  {
+    "SeedId": "Time",
+    "SeedIndex": 0,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Countess Seske's Rune of Archery",
+      "Farrul's Rune of the Chase",
+      "Hedgewitch Assandra's Rune of Wisdom"
+    ]
+  },
+  {
+    "SeedId": "Sky",
+    "SeedIndex": 4,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Hedgewitch Assandra's Rune of Wisdom"
+    ]
+  },
+  {
+    "SeedId": "Oath",
+    "SeedIndex": 0,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Greater Chaos Orb",
+      "Greater Chaos Orb x3",
+      "Greater Exalted Orb",
+      "Greater Exalted Orb (Level 20) x3",
+      "Greater Regal Orb",
+      "Greater Regal Orb x3"
+    ]
+  },
+  {
+    "SeedId": "Celestial",
+    "SeedIndex": 0,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Orb of Chance",
+      "Orb of Chance x2",
+      "Orb of Chance x3",
+      "Rare Unique Item",
+      "Unique Body Armour",
+      "Unique Boots",
+      "Unique Gloves",
+      "Unique Helmet",
+      "Very Rare Unique item"
+    ]
+  },
+  {
+    "SeedId": "Sky",
+    "SeedIndex": 1,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Animus Splinters",
+      "Animus Splinters (Level 20)",
+      "Explosive Transmutation",
+      "Explosive Transmutation (Level 20)",
+      "Fist Of Kalguur",
+      "Hollow Shell",
+      "Hollow Shell (Level 20)",
+      "Rain of Blades",
+      "Rain of Blades (Level 20)",
+      "Runic Extraction",
+      "Runic Infusion",
+      "Saqawal's Rune of Erosion",
+      "Saqawal's Rune of Memory",
+      "Saqawal's Rune of the Sky",
+      "Verisium Pile",
+      "Voltaic Barrier",
+      "Voltaic Barrier (Level 20)",
+      "Wardbound Minions",
+      "Wardbound Minions (Level 20)"
+    ]
+  },
+  {
+    "SeedId": "Ward",
+    "SeedIndex": 3,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Animus Exchange",
+      "Animus Exchange (Level 20)",
+      "Healing Runes",
+      "Leylines",
+      "Leylines (Level 20)",
+      "Runic Reprieve",
+      "Runic Reprieve (Level 20)",
+      "Skyfall",
+      "Skyfall (Level 20)",
+      "Triskelion Cascade",
+      "Triskelion Cascade (Level 20)"
+    ]
+  },
+  {
+    "SeedId": "Power",
+    "SeedIndex": 4,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Sovereign Alloy",
+      "Void Flux"
+    ]
+  },
+  {
+    "SeedId": "Time",
+    "SeedIndex": 5,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Greater Chaos Orb x3",
+      "Uhtred's Saga"
+    ]
+  },
+  {
+    "SeedId": "Toxic",
+    "SeedIndex": 0,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Ancient Rune of Decay",
+      "Ancient Rune of Detonation",
+      "Ancient Rune of Discovery",
+      "Ancient Rune of Shattering",
+      "Ancient Rune of the Titan",
+      "Unique Jewellery",
+      "Void Flux"
+    ]
+  },
+  {
+    "SeedId": "Bond",
+    "SeedIndex": 2,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Greater Exalted Orb (Level 20) x3",
+      "Vorana's Saga"
+    ]
+  },
+  {
+    "SeedId": "Moon",
+    "SeedIndex": 0,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Vorana's Saga"
+    ]
+  },
+  {
+    "SeedId": "Moon",
+    "SeedIndex": 3,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Greater Regal Orb x3"
+    ]
+  },
+  {
+    "SeedId": "Death",
+    "SeedIndex": 2,
+    "MaxSlots": 5,
+    "RecipeNames": [
+      "5x Random Currency",
+      "Chaos Orb x3"
+    ]
+  },
+  {
+    "SeedId": "Tidal",
+    "SeedIndex": 1,
+    "MaxSlots": 5,
+    "RecipeNames": [
+      "Craiceann's Rune of Recovery",
+      "Craiceann's Rune of Warding"
+    ]
+  },
+  {
+    "SeedId": "Power",
+    "SeedIndex": 8,
+    "MaxSlots": 9,
+    "RecipeNames": [
+      "Orb of Annulment x3"
+    ]
+  },
+  {
+    "SeedId": "Arcane",
+    "SeedIndex": 1,
+    "MaxSlots": 5,
+    "RecipeNames": [
+      "Exalted Orb x2",
+      "Greater Orb of Augmentation x3",
+      "Lesser Jeweller's Orb",
+      "Regal Orb x3",
+      "Uncut Spirit Gem (Level 19)"
+    ]
+  },
+  {
+    "SeedId": "Power",
+    "SeedIndex": 7,
+    "MaxSlots": 8,
+    "RecipeNames": [
+      "Perfect Regal Orb x3"
+    ]
+  },
+  {
+    "SeedId": "Adaptive",
+    "SeedIndex": 1,
+    "MaxSlots": 3,
+    "RecipeNames": [
+      "Arcanist's Etcher x4",
+      "Arcanist's Etcher x6",
+      "Armourer's Scrap x4",
+      "Armourer's Scrap x6",
+      "Blacksmith's Whetstone x4",
+      "Blacksmith's Whetstone x6"
+    ]
+  },
+  {
+    "SeedId": "Prismatic",
+    "SeedIndex": 0,
+    "MaxSlots": 5,
+    "RecipeNames": [
+      "Gemcutter's Prism x2",
+      "Gemcutter's Prism x3",
+      "Glassblower's Bauble x2",
+      "Glassblower's Bauble x3",
+      "Greater Jeweller's Orb",
+      "Lesser Jeweller's Orb",
+      "Masterwork Rune",
+      "Orb of Augmentation x2",
+      "Orb of Transmutation x2",
+      "Perfect Jeweller's Orb",
+      "Prismatic Alloy",
+      "Uncut Spirit Gem"
+    ]
+  },
+  {
+    "SeedId": "Arcane",
+    "SeedIndex": 3,
+    "MaxSlots": 5,
+    "RecipeNames": [
+      "Masterwork Rune",
+      "Mystic Alloy"
+    ]
+  },
+  {
+    "SeedId": "Bond",
+    "SeedIndex": 4,
+    "MaxSlots": 5,
+    "RecipeNames": [
+      "Greater Orb of Augmentation x3",
+      "Greater Orb of Transmutation x3",
+      "Prismatic Alloy",
+      "Rare Unique Item"
+    ]
+  },
+  {
+    "SeedId": "Tidal",
+    "SeedIndex": 4,
+    "MaxSlots": 5,
+    "RecipeNames": [
+      "5x Random Currency",
+      "Uncut Spirit Gem (Level 19)"
+    ]
+  },
+  {
+    "SeedId": "Ward",
+    "SeedIndex": 2,
+    "MaxSlots": 5,
+    "RecipeNames": [
+      "Bitter Dead",
+      "Bitter Dead (Level 20)",
+      "Grim Pillars",
+      "Grim Pillars (Level 20)",
+      "Powered by Verisium (Level 20)",
+      "Remnants of Kalguur",
+      "Remnants of Kalguur (Level 20)",
+      "Runeforged Blades",
+      "Scouring Flame",
+      "Thaumaturgic Flux (Level 19)",
+      "Verisium Manifestations",
+      "Verisium Manifestations (Level 20)",
+      "Verisium Pile"
+    ]
+  },
+  {
+    "SeedId": "Bloodletting",
+    "SeedIndex": 3,
+    "MaxSlots": 5,
+    "RecipeNames": [
+      "Orb of Chance",
+      "Thaumaturgic Flux (Level 19)"
+    ]
+  },
+  {
+    "SeedId": "Rage",
+    "SeedIndex": 1,
+    "MaxSlots": 5,
+    "RecipeNames": [
+      "The Greatwolf's Rune of Claws",
+      "The Greatwolf's Rune of Willpower",
+      "Unique One Hand Mace",
+      "Unique Quarterstaff",
+      "Unique Spear",
+      "Unique Talisman",
+      "Unique Two Hand Mace"
+    ]
+  },
+  {
+    "SeedId": "Stone",
+    "SeedIndex": 3,
+    "MaxSlots": 5,
+    "RecipeNames": [
+      "Warding Rune of Armature",
+      "Warding Rune of Bodyguards",
+      "Warding Rune of Equinox",
+      "Warding Rune of Hollowing",
+      "Warding Rune of Obsession"
+    ]
+  },
+  {
+    "SeedId": "Earth",
+    "SeedIndex": 0,
+    "MaxSlots": 4,
+    "RecipeNames": [
+      "Adaptive Alloy",
+      "Ancient Rune of Control",
+      "Regal Orb x3",
+      "Rune of Accumulation",
+      "Rune of the Hunt",
+      "Thaumaturgic Flux (Level 18)"
+    ]
+  },
+  {
+    "SeedId": "Sky",
+    "SeedIndex": 0,
+    "MaxSlots": 4,
+    "RecipeNames": [
+      "Ancient Rune of Prowess",
+      "Rune of Confrontation",
+      "Rune of Consistency",
+      "Rune of the Prism"
+    ]
+  },
+  {
+    "SeedId": "Moon",
+    "SeedIndex": 0,
+    "MaxSlots": 4,
+    "RecipeNames": [
+      "Adept Rune",
+      "Ancient Rune of Splinters",
+      "Armourer's Scrap x4",
+      "Armourer's Scrap x6",
+      "Glacial Rune",
+      "Greater Adept Rune",
+      "Greater Glacial Rune",
+      "Rune of Culmination",
+      "Rune of Vitality",
+      "Rune of the Blossom"
+    ]
+  },
+  {
+    "SeedId": "Arcane",
+    "SeedIndex": 0,
+    "MaxSlots": 4,
+    "RecipeNames": [
+      "Ancient Rune of Witchcraft",
+      "Artificer's Orb",
+      "Lesser Mind Rune",
+      "Lesser Ward Rune",
+      "Rune of Foundations",
+      "Rune of Reach",
+      "Rune of Renown"
+    ]
+  },
+  {
+    "SeedId": "Tidal",
+    "SeedIndex": 2,
+    "MaxSlots": 4,
+    "RecipeNames": [
+      "Cyclonic Alloy",
+      "Exalted Orb x2",
+      "Expansive Alloy",
+      "Glassblower's Bauble x2",
+      "Glassblower's Bauble x3",
+      "Orb of Alchemy x3",
+      "Regal Orb x3"
+    ]
+  },
+  {
+    "SeedId": "Gasp",
+    "SeedIndex": 0,
+    "MaxSlots": 4,
+    "RecipeNames": [
+      "Ancient Rune of Animosity",
+      "Ancient Rune of Dueling",
+      "Ancient Rune of Retaliation",
+      "Ancient Rune of the Horde",
+      "Artificer's Orb x2",
+      "Mind Rune",
+      "Rune of Vital Flame",
+      "Ward Rune"
+    ]
+  },
+  {
+    "SeedId": "Cyclonic",
+    "SeedIndex": 3,
+    "MaxSlots": 4,
+    "RecipeNames": [
+      "Cyclonic Alloy",
+      "Exalted Orb x3",
+      "Greater Jeweller's Orb",
+      "Unique Jewellery"
+    ]
+  },
+  {
+    "SeedId": "Moon",
+    "SeedIndex": 1,
+    "MaxSlots": 4,
+    "RecipeNames": [
+      "Exalted Orb x3",
+      "Lesser Rebirth Rune",
+      "Lesser Ward Rune",
+      "Orb of Alchemy x3",
+      "Orb of Transmutation x2",
+      "Regal Orb",
+      "Unique Jewellery"
+    ]
+  },
+  {
+    "SeedId": "Wisdom",
+    "SeedIndex": 3,
+    "MaxSlots": 4,
+    "RecipeNames": [
+      "Unique Amulet",
+      "Unique Belt",
+      "Unique Ring"
+    ]
+  },
+  {
+    "SeedId": "Ward",
+    "SeedIndex": 1,
+    "MaxSlots": 4,
+    "RecipeNames": [
+      "Greater Charging Rune",
+      "Greater Ward Rune",
+      "Thaumaturgic Flux (Level 18)",
+      "Warding Rune of Annihilation",
+      "Warding Rune of Courage",
+      "Warding Rune of Glancing",
+      "Warding Rune of Heart",
+      "Warding Rune of Reinforcement",
+      "Warding Rune of Salvaging",
+      "Warding Rune of Stability",
+      "Warding Rune of Symbiosis"
+    ]
+  },
+  {
+    "SeedId": "Bloodletting",
+    "SeedIndex": 2,
+    "MaxSlots": 3,
+    "RecipeNames": [
+      "Blacksmith's Whetstone x6",
+      "Chaos Orb",
+      "Protective Alloy"
+    ]
+  },
+  {
+    "SeedId": "Soul",
+    "SeedIndex": 2,
+    "MaxSlots": 4,
+    "RecipeNames": [
+      "Exalted Orb x3",
+      "Swift Alloy"
+    ]
+  },
+  {
+    "SeedId": "Momentum",
+    "SeedIndex": 0,
+    "MaxSlots": 6,
+    "RecipeNames": [
+      "Greater Orb of Augmentation",
+      "Greater Orb of Transmutation",
+      "Thaumaturgic Flux (Level 20)",
+      "Uncut Skill Gem",
+      "Uncut Skill Gem (Level 20)",
+      "Uncut Spirit Gem (Level 20)",
+      "Uncut Support Gem"
+    ]
+  },
+  {
+    "SeedId": "Power",
+    "SeedIndex": 0,
+    "MaxSlots": 9,
+    "RecipeNames": [
+      "Mirror of Kalandra"
+    ]
+  },
+  {
+    "SeedId": "Opulent",
+    "SeedIndex": 0,
+    "MaxSlots": 9,
+    "RecipeNames": [
+      "Hinekora's Lock"
+    ]
+  }
+]

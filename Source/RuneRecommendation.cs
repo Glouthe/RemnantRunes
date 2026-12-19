@@ -6,35 +6,25 @@ internal readonly record struct RuneAdvice(RuneDecision Decision, int Score, int
 
 internal static class RuneRecommendation
 {
-    internal static RuneAdvice Evaluate(RemnantBar bar, RemnantState? state, RemnantRuneSettings settings, IReadOnlyList<RecipeOption>? options = null)
+    internal static RuneAdvice Evaluate(RemnantBar bar, RemnantState? state, RemnantRuneSettings settings, RemnantPlan? plan = null)
     {
         var known = bar.Sockets.Where(slot => slot.Rune != null && !slot.Unresolved).ToArray();
-        var distinct = known.Select(slot => slot.Rune!).DistinctBy(rune => rune.Id).ToArray();
-        var propagating = known.Where(slot => slot.Propagates).Select(slot => slot.Rune!).DistinctBy(rune => rune.Id).ToArray();
+        var currentGold = known.Where(slot => slot.Propagates && settings.IsPreferred(slot.Rune!))
+            .Select(slot => slot.Rune!).DistinctBy(rune => rune.Id).ToArray();
         int unknown = bar.Sockets.Count(slot => slot.Unresolved);
-        int socketWeight = settings.LatePhase ? settings.LateSocketWeight : settings.EarlySocketWeight;
-        int score = distinct.Sum(settings.Weight) + Math.Max(0, bar.Sockets.Count - 3) * socketWeight
-            + Math.Max(0, distinct.Length - 1) * settings.ExtraModWeight
-            + (int)MathF.Round(propagating.Sum(settings.Weight) * settings.PropagationBonus * (settings.LatePhase ? .35f : 1f));
+        int goldCount = bar.Sockets.Count(slot => slot.Propagates);
+        bool selected = state is { Activated: >= 2 } || known.Length == bar.Sockets.Count;
+        var best = selected ? null : plan?.Preferred.FirstOrDefault();
+        bool preferred = currentGold.Length > 0 || best != null;
+        int score = Math.Max(currentGold.Sum(settings.Weight), best?.Weight ?? 0);
+        bool resolved = unknown == 0 && goldCount > 0 && (selected || plan?.Resolved == true || preferred);
 
-        int threshold = settings.LatePhase ? settings.LateKeepWeight : settings.EarlyKeepWeight;
-        if (settings.AggressiveRerolls) threshold += 15;
-        int possiblePropagation = options?.FirstOrDefault()?.Weight ?? 0;
-        bool openChoice = state is { Activated: 0 or 1, Rerolled: false };
-        if (openChoice && !settings.LatePhase)
-            score += (int)MathF.Round(Math.Max(0, possiblePropagation - propagating.Sum(settings.Weight)) * settings.PropagationBonus);
-        if (settings.PropagationOnly && !settings.LatePhase && bar.Sockets.Any(socket => socket.Propagates))
-            score = (int)MathF.Round(Math.Max(propagating.Sum(settings.Weight), openChoice ? possiblePropagation : 0) * (1 + settings.PropagationBonus))
-                + Math.Max(0, bar.Sockets.Count - 3) * socketWeight;
-        bool preferred = propagating.Any(rune => settings.TierFor(rune) == RuneTier.SS)
-            || (settings.LatePhase && bar.Sockets.Count >= 8 && distinct.Any(rune => settings.TierFor(rune) == RuneTier.SS))
-            || (settings.LatePhase && bar.Sockets.Count >= settings.LateKeepSlots) || score >= threshold;
         RuneDecision decision;
-        if (state == null || unknown > 0 || (openChoice && settings.PropagationOnly && !settings.LatePhase && propagating.Length == 0 && (options?.Count ?? 0) == 0)) decision = RuneDecision.Review;
-        else if (state.Value.Activated >= 3) decision = RuneDecision.Active;
-        else if (state.Value.Rerolled) decision = RuneDecision.Rerolled;
-        else if (state.Value.Activated == 2) decision = RuneDecision.Selected;
+        if (state is { Activated: >= 3 }) decision = RuneDecision.Active;
+        else if (!resolved) decision = RuneDecision.Review;
+        else if (state is { Activated: 2 }) decision = RuneDecision.Selected;
+        else if (state is { Rerolled: true }) decision = RuneDecision.Rerolled;
         else decision = preferred ? RuneDecision.Keep : RuneDecision.Reroll;
-        return new(decision, score, known.Length, known.Count(slot => slot.Propagates), bar.Sockets.Count(slot => slot.Propagates), unknown, preferred);
+        return new(decision, score, known.Length, known.Count(slot => slot.Propagates), goldCount, unknown, preferred);
     }
 }
