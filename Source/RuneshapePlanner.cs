@@ -6,7 +6,7 @@ internal sealed record RecipeData(string Name, int Level, int MaxLevel, string[]
 internal sealed record RecipeFamily(string SeedId, int SeedIndex, int MaxSlots, string[] RecipeNames);
 internal sealed record Runeshape(string Name, int Level, int MaxLevel, RuneDefinition[] Runes);
 internal sealed record RecipeOption(Runeshape Recipe, RuneDefinition[] Propagated, int Weight);
-internal sealed record RemnantPlan(bool Resolved, RecipeOption[] Available, RecipeOption[] Preferred)
+internal sealed record RemnantPlan(bool Resolved, RecipeOption[] Available, RecipeOption[] Preferred, bool Estimated = false)
 {
     internal static readonly RemnantPlan Unresolved = new(false, [], []);
 }
@@ -36,19 +36,24 @@ internal static class RuneshapePlanner
 
         var matchingFamilies = Families.Where(family => bar.Sockets.Count <= family.MaxSlots
             && filled.Any(pair => pair.index == family.SeedIndex && pair.socket.Rune!.Id == family.SeedId)).ToArray();
-        if (matchingFamilies.Length == 0) return RemnantPlan.Unresolved;
-
         var candidates = Recipes.Where(recipe => areaLevel >= recipe.Level && areaLevel <= recipe.MaxLevel
             && MatchesSockets(bar, recipe.Runes)).ToArray();
+        if (candidates.Length == 0) return RemnantPlan.Unresolved;
         var familyOptions = matchingFamilies.Select(family => candidates.Where(recipe => family.SeedIndex < recipe.Runes.Length
                 && recipe.Runes[family.SeedIndex].Id == family.SeedId
-                && family.RecipeNames.Contains(recipe.Name, StringComparer.OrdinalIgnoreCase)).ToArray()).ToArray();
+                && family.RecipeNames.Contains(recipe.Name, StringComparer.OrdinalIgnoreCase)).ToArray()).Where(group => group.Length > 0).ToArray();
+        if (familyOptions.Length == 0)
+            return Estimate(candidates, bar, settings);
         var available = familyOptions[0].Where(recipe => familyOptions.All(group => group.Contains(recipe)))
             .Select(recipe => CreateOption(bar, recipe, settings)).ToArray();
         // A seed can be shared by different families. Only a recipe common to every plausible family is safe to predict.
         bool resolved = available.Length > 0 && familyOptions.All(group => group.Length == available.Length);
+        if (available.Length == 0) return Estimate(familyOptions.SelectMany(group => group).Distinct().ToArray(), bar, settings);
         return FromOptions(available, settings, resolved);
     }
+
+    private static RemnantPlan Estimate(Runeshape[] candidates, RemnantBar bar, RemnantRuneSettings settings) =>
+        FromOptions(candidates.Select(recipe => CreateOption(bar, recipe, settings)).ToArray(), settings, false) with { Estimated = true };
 
     internal static bool MatchesSockets(RemnantBar bar, IReadOnlyList<RuneDefinition> runes) =>
         runes.Count <= bar.Sockets.Count && bar.Sockets.Select((socket, index) => (socket, index))

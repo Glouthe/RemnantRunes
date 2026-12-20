@@ -14,7 +14,7 @@ internal static class RuneRecommendation
         int unknown = bar.Sockets.Count(slot => slot.Unresolved);
         int goldCount = bar.Sockets.Count(slot => slot.Propagates);
         bool selected = state is { Activated: >= 2 } || known.Length == bar.Sockets.Count;
-        var best = selected ? null : plan?.Preferred.FirstOrDefault();
+        var best = selected || plan?.Estimated == true ? null : plan?.Preferred.FirstOrDefault();
         bool preferred = currentGold.Length > 0 || best != null;
         int score = Math.Max(currentGold.Sum(settings.Weight), best?.Weight ?? 0);
         bool resolved = unknown == 0 && goldCount > 0 && (selected || plan?.Resolved == true || preferred);

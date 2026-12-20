@@ -18,3 +18,7 @@ World predictions use the pre-inscribed rune's exact socket position, the observ
 
 Recipe sequences and level limits: [PoE2DB](https://poe2db.tw/Runeshape_Combinations). Observed family membership and seed locations: [CraftyXII's community research](https://www.reddit.com/r/PathOfExile2/comments/1w1xunr/better_data_this_time/) and [recipe family data](https://docs.google.com/spreadsheets/d/1rNbiMgQt_sDfJ4-Pku8OS5vzD4AJ5MD5UgXhRe6ZHFs/edit?gid=398243269). The embedded family lookup is a community-derived snapshot; in-game rows take precedence when readable.
 
+
+## Experimental charge route
+Enable Experimental explosive route in settings. It reads the visible HUD charge count when available and allows a remaining-charge override. It suggests grid positions within the configured estimated range and radius, prioritizing preferred propagation runes early and larger remnants later. Actual placement and terrain must be verified in game. The overlay sends no input. Recipe estimates for unknown families are marked unverified; visible recipe rows are cached only when they uniquely match a remnant.
+

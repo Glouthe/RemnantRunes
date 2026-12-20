@@ -19,6 +19,12 @@ public sealed class RemnantRuneSettings : IPSettings
     public bool ShowGoldSocket = true;
     public bool ShowRecipeGuide = true;
     public bool HighlightRecipeRows = true;
+    public bool ShowExplosiveRoute;
+    public bool RouteGrandExpedition = true;
+    public int RouteManualRemaining;
+    public float RouteRangeModifier;
+    public float RouteRadiusModifier;
+    public int RouteLateSockets = 7;
     public bool LatePhase;
     public bool AggressiveRerolls;
     public int ScanIntervalMs = 120;
@@ -71,6 +77,10 @@ public sealed class RemnantRuneSettings : IPSettings
         TierOverrides ??= [];
         WeightOverrides ??= [];
         ScanIntervalMs = Math.Clamp(ScanIntervalMs, 50, 1000);
+        RouteManualRemaining = Math.Clamp(RouteManualRemaining, 0, 60);
+        RouteRangeModifier = float.IsFinite(RouteRangeModifier) ? Math.Clamp(RouteRangeModifier, -80, 300) : 0;
+        RouteRadiusModifier = float.IsFinite(RouteRadiusModifier) ? Math.Clamp(RouteRadiusModifier, -80, 300) : 0;
+        RouteLateSockets = Math.Clamp(RouteLateSockets, 5, 10);
         SSWeight = Math.Clamp(SSWeight, 0, 200); SWeight = Math.Clamp(SWeight, 0, 200);
         AWeight = Math.Clamp(AWeight, 0, 200); BWeight = Math.Clamp(BWeight, 0, 200); CWeight = Math.Clamp(CWeight, 0, 200);
         EarlySocketWeight = Math.Clamp(EarlySocketWeight, 0, 30); LateSocketWeight = Math.Clamp(LateSocketWeight, 0, 30);
