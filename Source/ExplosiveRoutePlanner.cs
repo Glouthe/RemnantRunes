@@ -10,7 +10,7 @@ internal static class ExplosiveRoutePlanner
     internal static RouteStep[] Plan(Vector2 start, IReadOnlyList<RouteTarget> targets, int budget, float range, float radius, RemnantRuneSettings settings)
     {
         if (budget <= 0 || range <= 0 || radius <= 0) return [];
-        var remaining = targets.Where(t => t.Runes.Any(settings.IsPreferred) || t.Sockets >= settings.RouteLateSockets).ToList();
+        var remaining = targets.ToList();
         var propagated = new HashSet<string>();
         var result = new List<RouteStep>();
         Vector2 current = start;
@@ -22,7 +22,8 @@ internal static class ExplosiveRoutePlanner
                 float distance = Vector2.Distance(current, t.Position);
                 int steps = Math.Max(1, (int)MathF.Ceiling(Math.Max(0, distance - radius * .7f) / range));
                 float gain = t.Runes.Where(r => settings.IsPreferred(r) && !propagated.Contains(r.Id)).DistinctBy(r => r.Id).Sum(settings.Weight);
-                float score = (gain * (1 + left * .25f) + t.Sockets * (left <= 2 ? 5f : 1f)) / steps;
+                float lateBonus = left <= 2 && t.Sockets >= settings.RouteLateSockets ? 20 : 0;
+                float score = (gain * (1 + left * .25f) + t.Sockets * (left <= 2 ? 5f : 1f) + lateBonus) / steps;
                 return (Target: t, Steps: steps, Score: score, Distance: distance);
             }).Where(t => t.Steps <= left).OrderByDescending(t => t.Score).ThenBy(t => t.Distance).ThenBy(t => t.Target.Id).FirstOrDefault();
             if (target.Target == null) break;

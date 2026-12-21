@@ -37,13 +37,18 @@ internal static class RuneshapePlanner
         var matchingFamilies = Families.Where(family => bar.Sockets.Count <= family.MaxSlots
             && filled.Any(pair => pair.index == family.SeedIndex && pair.socket.Rune!.Id == family.SeedId)).ToArray();
         var candidates = Recipes.Where(recipe => areaLevel >= recipe.Level && areaLevel <= recipe.MaxLevel
-            && MatchesSockets(bar, recipe.Runes)).ToArray();
+            && recipe.Runes.Length <= bar.Sockets.Count).ToArray();
         if (candidates.Length == 0) return RemnantPlan.Unresolved;
         var familyOptions = matchingFamilies.Select(family => candidates.Where(recipe => family.SeedIndex < recipe.Runes.Length
                 && recipe.Runes[family.SeedIndex].Id == family.SeedId
                 && family.RecipeNames.Contains(recipe.Name, StringComparer.OrdinalIgnoreCase)).ToArray()).Where(group => group.Length > 0).ToArray();
+        if (filled.Length > 1)
+        {
+            var compatible = familyOptions.Where(group => group.Any(recipe => MatchesSockets(bar, recipe.Runes))).ToArray();
+            if (compatible.Length > 0) familyOptions = compatible;
+        }
         if (familyOptions.Length == 0)
-            return Estimate(candidates, bar, settings);
+            return Estimate(candidates.Where(recipe => MatchesSockets(bar, recipe.Runes)).ToArray(), bar, settings);
         var available = familyOptions[0].Where(recipe => familyOptions.All(group => group.Contains(recipe)))
             .Select(recipe => CreateOption(bar, recipe, settings)).ToArray();
         // A seed can be shared by different families. Only a recipe common to every plausible family is safe to predict.

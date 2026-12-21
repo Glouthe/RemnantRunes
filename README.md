@@ -22,3 +22,10 @@ Recipe sequences and level limits: [PoE2DB](https://poe2db.tw/Runeshape_Combinat
 ## Experimental charge route
 Enable Experimental explosive route in settings. It reads the visible HUD charge count when available and allows a remaining-charge override. It suggests grid positions within the configured estimated range and radius, prioritizing preferred propagation runes early and larger remnants later. Actual placement and terrain must be verified in game. The overlay sends no input. Recipe estimates for unknown families are marked unverified; visible recipe rows are cached only when they uniquely match a remnant.
 
+
+## Live offered recipes
+
+The Remnant's displayed reward labels identify the offered Runeshape recipes. Shared seeds and actual socket capacity associate offers with the selected Remnant. The current filled combination does not exclude alternate offers. Gold rune indicators use the actual propagation socket positions. Reroll and pass recommendations use the verified list; partial lists remain under review when no preferred result is verified.
+
+Experimental explosive suggestions can use a nearby or sleeping detonator, the most recent charge, or an explicitly estimated player start. If the HUD count is unavailable, a manual remaining-count override is supported and a one-charge preview is displayed. Actual game terrain and placement restrictions still apply.
+

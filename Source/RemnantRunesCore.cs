@@ -17,18 +17,20 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
     private List<RemnantBar> bars = [];
     private readonly Dictionary<uint, RemnantState?> states = [];
     private readonly Dictionary<uint, RemnantPlan> choices = [];
-    private readonly Dictionary<uint, (string Signature, List<Runeshape> Recipes)> observedRecipes = [];
+    private readonly Dictionary<uint, (string Signature, List<Runeshape> Recipes, bool Complete)> observedRecipes = [];
     private RemnantBar? focusedBar;
     private RemnantPlan focusedPlan = RemnantPlan.Unresolved;
     private bool focusedLive;
     private List<RecipeRuneMarker> recipeMarkers = [];
     private bool recipeOpen;
+    private int visibleRecipeCount;
     private long nextRecipeScan;
     private long lastFocusTime, nextRouteScan;
     private RouteStep[] explosiveRoute = [];
     private string routeStatus = "Waiting for expedition explosives.";
     private readonly HashSet<uint> placedChargeIds = [];
     private uint lastPlacedCharge;
+    private Vector2? lastDetonatorPosition;
     private readonly List<string> diagnostics = [];
     private static readonly JsonSerializerOptions JsonOptions = new() { IncludeFields = true, WriteIndented = true };
     private string SettingsPath => Path.Combine(DllDirectory, "config", "settings.json");
@@ -182,49 +184,64 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
             uiRoot = root;
         }
         bool largePanel = game.GameUi.IsAnyLargePanelOpen;
-        if ((Settings.ShowRecipeGuide || Settings.HighlightRecipeRows) && (largePanel || Environment.TickCount64 - lastFocusTime < 3000 || recipeOpen) && Environment.TickCount64 >= nextRecipeScan)
+        bool wantsRecipes = Settings.ShowRecipeGuide || Settings.HighlightRecipeRows || Settings.ShowAdvice;
+        if (wantsRecipes && (largePanel || Environment.TickCount64 - lastFocusTime < 3000 || recipeOpen) && Environment.TickCount64 >= nextRecipeScan)
         {
             nextRecipeScan = Environment.TickCount64 + 350;
-            try { if (memory.Bind()) recipeMarkers = reader.ScanRecipeGold(root, out recipeOpen); }
-            catch { recipeMarkers.Clear(); recipeOpen = false; }
+            try
+            {
+                if (memory.Bind())
+                {
+                    if (bars.Count == 0 || !recipeOpen) Scan(area, root);
+                    var rows = reader.ScanRecipeRows(root, out recipeOpen, out bool complete);
+                    visibleRecipeCount = rows.Count;
+                    recipeMarkers.Clear();
+                    focusedLive = false;
+                    if (recipeOpen && rows.Count > 0)
+                    {
+                        var candidates = bars.Select(bar => (Bar: bar, Result: LiveRecipeResolver.Match(bar, rows, complete)))
+                            .Where(pair => pair.Result.Matches.Length > 0).ToArray();
+                        int mostMatches = candidates.Select(pair => pair.Result.Matches.Length).DefaultIfEmpty(0).Max();
+                        candidates = candidates.Where(pair => pair.Result.Matches.Length == mostMatches).ToArray();
+                        var selected = candidates.Length == 1 ? candidates[0] : candidates.FirstOrDefault(pair => pair.Bar.EntityId == focusedBar?.EntityId);
+                        if (selected.Bar != null)
+                        {
+                            focusedBar = selected.Bar;
+                            var liveOptions = selected.Result.Matches.Select(match => RuneshapePlanner.CreateOption(focusedBar, match.Recipe, Settings)).ToArray();
+                            focusedPlan = RuneshapePlanner.FromOptions(liveOptions, Settings, selected.Result.Complete);
+                            focusedLive = true;
+                            foreach (var match in selected.Result.Matches)
+                            {
+                                var gold = focusedBar.Sockets.Take(match.Recipe.Runes.Length).Select((socket, index) => (socket, index))
+                                    .Where(pair => pair.socket.Propagates && Settings.IsPreferred(match.Recipe.Runes[pair.index])).ToArray();
+                                foreach (var slot in gold)
+                                {
+                                    bool hasSlot = match.Row.Slots.Length == match.Recipe.Runes.Length;
+                                    recipeMarkers.Add(new(hasSlot ? match.Row.Slots[slot.index] : match.Row.Address,
+                                        match.Recipe.Runes[slot.index], slot.index, match.Row.Address, match.Row.Text));
+                                    if (!hasSlot) break;
+                                }
+                            }
+                            string signature = Signature(focusedBar);
+                            if (!observedRecipes.TryGetValue(focusedBar.EntityId, out var observed) || observed.Signature != signature)
+                                observed = (signature, [], false);
+                            foreach (var option in liveOptions)
+                                if (!observed.Recipes.Any(recipe => recipe.Runes.SequenceEqual(option.Recipe.Runes) && recipe.Name == option.Recipe.Name)) observed.Recipes.Add(option.Recipe);
+                            observedRecipes[focusedBar.EntityId] = (signature, observed.Recipes, observed.Complete || selected.Result.Complete);
+                            choices[focusedBar.EntityId] = focusedPlan;
+                        }
+                        else focusedPlan = RemnantPlan.Unresolved;
+                    }
+                    else if (recipeOpen) focusedPlan = RemnantPlan.Unresolved;
+                }
+            }
+            catch (Exception ex) { recipeMarkers.Clear(); recipeOpen = false; status = $"Recipe scan: {ex.GetType().Name}"; }
         }
         if (recipeOpen)
         {
-            if (recipeMarkers.Count > 0)
-            {
-                var matches = bars.Where(bar => recipeMarkers.All(marker => IsRecipeForBar(bar, marker))).ToArray();
-                if (matches.Length == 1) focusedBar = matches[0];
-                else if (focusedBar == null || !matches.Any(bar => bar.EntityId == focusedBar.EntityId)) focusedBar = null;
-            }
-            focusedLive = false;
-            focusedPlan = focusedBar == null ? RemnantPlan.Unresolved : choices.GetValueOrDefault(focusedBar.EntityId) ?? RemnantPlan.Unresolved;
-            if (focusedBar != null && recipeMarkers.Count > 0)
-            {
-                var liveOptions = recipeMarkers.Where(marker => IsRecipeForBar(focusedBar, marker))
-                    .Where(reader.IsCurrent)
-                    .Select(marker => RuneshapePlanner.Recipes.FirstOrDefault(recipe => recipe.Runes.SequenceEqual(marker.Runes)
-                        && area.CurrentAreaLevel >= recipe.Level && area.CurrentAreaLevel <= recipe.MaxLevel)
-                        ?? new Runeshape("Visible recipe", 0, 100, marker.Runes))
-                    .DistinctBy(recipe => (recipe.Name, string.Join(",", recipe.Runes.Select(rune => rune.Id))))
-                    .Select(recipe => RuneshapePlanner.CreateOption(focusedBar, recipe, Settings)).ToArray();
-                if (liveOptions.Length > 0)
-                {
-                    focusedPlan = RuneshapePlanner.FromOptions(liveOptions, Settings, false);
-                    focusedLive = true;
-                    if (bars.Count(bar => recipeMarkers.All(marker => IsRecipeForBar(bar, marker))) == 1)
-                    {
-                        string signature = Signature(focusedBar);
-                        if (!observedRecipes.TryGetValue(focusedBar.EntityId, out var observed) || observed.Signature != signature)
-                            observed = (signature, []);
-                        foreach (var option in liveOptions)
-                            if (!observed.Recipes.Any(recipe => recipe.Runes.SequenceEqual(option.Recipe.Runes))) observed.Recipes.Add(option.Recipe);
-                        observedRecipes[focusedBar.EntityId] = observed;
-                    }
-                }
-            }
             if (Settings.HighlightRecipeRows) DrawRecipeMarkers();
             if (Settings.ShowRecipeGuide && focusedBar != null) DrawRecipeGuide();
-            status = $"Runeshape panel: {recipeMarkers.Count} gold rune rows · {(focusedBar == null ? "no unique Remnant match" : $"Remnant #{focusedBar.EntityId}")}";
+            status = $"Runeshape panel: {visibleRecipeCount} reward rows · {recipeMarkers.Count} preferred gold slots · {(focusedLive ? $"Remnant #{focusedBar!.EntityId}" : "matching offers to Remnant")}";
             if (Settings.ShowDiagnostics) DrawDiagnostics();
             return;
         }
@@ -274,35 +291,49 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
         position = default;
         if (entity.TryGetComponent<Positioned>(out var positioned) && positioned.TryReadGridPosition(out var grid))
             position = new(grid.X, grid.Y);
-        else if (entity.TryGetComponent<Render>(out var render)) position = new(render.GridPosition.X, render.GridPosition.Y);
+        if ((position == Vector2.Zero || !float.IsFinite(position.X) || !float.IsFinite(position.Y)) && entity.TryGetComponent<Render>(out var render))
+            position = new(render.GridPosition.X, render.GridPosition.Y);
         return float.IsFinite(position.X) && float.IsFinite(position.Y) && position != Vector2.Zero;
     }
+
+    private static bool IsExpeditionObject(Entity entity, string name) => entity.Path.Contains("Expedition", StringComparison.OrdinalIgnoreCase)
+        && entity.Path[(entity.Path.LastIndexOf('/') + 1)..].StartsWith(name, StringComparison.OrdinalIgnoreCase);
 
     private void UpdateExplosiveRoute(AreaInstance area, nint root)
     {
         explosiveRoute = [];
-        var entities = area.AwakeEntities.Values.Where(e => e.IsValid && e.Address != 0).ToArray();
-        var detonator = entities.FirstOrDefault(e => e.Path.StartsWith("Metadata/MiscellaneousObjects/Expedition/ExpeditionDetonator", StringComparison.OrdinalIgnoreCase));
-        if (detonator == null || !TryGrid(detonator, out Vector2 start)) { routeStatus = "Waiting for detonator and placement data."; return; }
-        if (detonator.TryGetComponent<StateMachine>(out var machine) && machine.States.Any(s => s.Name == "activated" && s.Value != 0))
-        { routeStatus = "Expedition already detonated."; return; }
-        var charges = entities.Where(e => e.Path.Equals("Metadata/MiscellaneousObjects/Expedition/ExpeditionExplosive", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var entities = area.AwakeEntities.Values.Concat(area.SleepingEntities.Values).Where(e => e.IsValid && e.Address != 0).DistinctBy(e => e.Id).ToArray();
+        var detonator = entities.FirstOrDefault(e => IsExpeditionObject(e, "ExpeditionDetonator") || IsExpeditionObject(e, "Expedition2Detonator"));
+        if (detonator != null && detonator.TryGetComponent<StateMachine>(out var machine))
+        {
+            if (machine.States.Any(s => s.Name == "activated" && s.Value != 0)) { routeStatus = "Expedition already detonated."; return; }
+            if (machine.States.Any(s => s.Name == "explosives_placed" && s.Value != 0)) { routeStatus = "All charges placed: detonator ready."; return; }
+        }
+        if (detonator != null && TryGrid(detonator, out var origin)) lastDetonatorPosition = origin;
+        var charges = entities.Where(e => (IsExpeditionObject(e, "ExpeditionExplosive") || IsExpeditionObject(e, "Expedition2Explosive"))
+            && !e.Path.Contains("Fuse", StringComparison.OrdinalIgnoreCase) && !e.Path.Contains("Indicator", StringComparison.OrdinalIgnoreCase)).ToArray();
         var newCharges = charges.Where(e => !placedChargeIds.Contains(e.Id)).ToArray();
         if (newCharges.Length == 1) lastPlacedCharge = newCharges[0].Id;
         placedChargeIds.Clear(); foreach (var charge in charges) placedChargeIds.Add(charge.Id);
         bool automatic = reader.TryReadExplosiveCount(root, out int placed, out int total);
-        int budget = Settings.RouteManualRemaining > 0 ? Settings.RouteManualRemaining : automatic ? total - placed : 0;
-        if (budget <= 0) { routeStatus = automatic && total == placed ? "All charges placed." : "Charge count not read. Set remaining charges override."; return; }
-        bool uncertainStart = false;
+        bool preview = !automatic && Settings.RouteManualRemaining == 0;
+        int budget = Settings.RouteManualRemaining > 0 ? Settings.RouteManualRemaining : automatic ? total - placed : 1;
+        if (budget <= 0) { routeStatus = "All charges placed."; return; }
+        if (bars.Count == 0) { routeStatus = "No Remnant locations currently available."; return; }
+        Vector2 start = lastDetonatorPosition ?? default;
+        bool uncertainStart = lastDetonatorPosition == null;
         if (charges.Length > 0 || (automatic && placed > 0))
         {
             var last = charges.FirstOrDefault(e => e.Id == lastPlacedCharge);
+            if (last == null && charges.Length == 1) last = charges[0];
             if (last == null || !TryGrid(last, out start))
             {
-                if (!TryGrid(area.Player, out start)) { routeStatus = "Cannot locate last charge."; return; }
                 uncertainStart = true;
             }
+            else uncertainStart = false;
         }
+        if (start == Vector2.Zero || uncertainStart)
+            if (!TryGrid(area.Player, out start)) { routeStatus = "Player and explosive positions unavailable."; return; }
         float radius = (Settings.RouteGrandExpedition ? 34 : 28) * (100 + Settings.RouteRadiusModifier) / 100;
         float range = (Settings.RouteGrandExpedition ? 108 : 90) * (100 + Settings.RouteRangeModifier) / 100;
         var placedPositions = charges.Select(e => TryGrid(e, out var p) ? p : (Vector2?)null).OfType<Vector2>().ToArray();
@@ -312,13 +343,15 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
             if (states.GetValueOrDefault(bar.EntityId) is { Activated: >= 3 }) continue;
             var entity = entities.FirstOrDefault(e => e.Id == bar.EntityId);
             if (entity == null || !TryGrid(entity, out var position) || placedPositions.Any(p => Vector2.Distance(p, position) <= radius)) continue;
+            if (entity.TryGetComponent<StateMachine>(out var remnantMachine) && remnantMachine.States.Any(s => s.Name == "in_range" && s.Value != 0)) continue;
             var plan = choices.GetValueOrDefault(bar.EntityId);
             var runes = bar.Sockets.Where(s => s.Propagates && s.Rune != null).Select(s => s.Rune!).ToList();
             if (plan is { Estimated: false } && plan.Preferred.FirstOrDefault() is { } best) runes.AddRange(best.Propagated);
             targets.Add(new(bar.EntityId, position, bar.Sockets.Count, runes.DistinctBy(r => r.Id).ToArray()));
         }
         explosiveRoute = ExplosiveRoutePlanner.Plan(start, targets, budget, range, radius, Settings);
-        routeStatus = $"Estimated route · {explosiveRoute.Length}/{budget} charges · {explosiveRoute.Sum(s => s.Covered.Length)} remnants" + (uncertainStart ? " · player start estimate" : "") + (automatic ? " · HUD count" : " · manual count");
+        routeStatus = (explosiveRoute.Length == 0 ? $"No reachable Remnants · {targets.Count} targets" : $"Estimated route · {explosiveRoute.Length}/{budget} charges · {explosiveRoute.Sum(s => s.Covered.Length)} remnants")
+            + (uncertainStart ? " · player start estimate" : "") + (preview ? " · 1-charge preview; press N for HUD count" : Settings.RouteManualRemaining > 0 ? " · manual count" : " · HUD count");
     }
 
     private void DrawExplosiveRoute(AreaInstance area)
@@ -331,9 +364,17 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
         {
             index++;
             int x = (int)step.Position.X, y = (int)step.Position.Y;
-            if (y < 0 || y >= area.GridHeightData.Length || x < 0 || x >= area.GridHeightData[y].Length) { last = null; continue; }
-            var screen = world.WorldToScreen(step.Position * (250f / 23f), area.GridHeightData[y][x]);
-            if (!float.IsFinite(screen.X) || !float.IsFinite(screen.Y) || screen.X < 0 || screen.Y < 0 || screen.X > ImGui.GetIO().DisplaySize.X || screen.Y > ImGui.GetIO().DisplaySize.Y) { last = null; continue; }
+            float height = area.Player.TryGetComponent<Render>(out var playerRender) ? playerRender.TerrainHeight : 0;
+            if (y >= 0 && y < area.GridHeightData.Length && x >= 0 && x < area.GridHeightData[y].Length) height = area.GridHeightData[y][x];
+            var screen = world.WorldToScreen(step.Position * (250f / 23f), height);
+            if (!float.IsFinite(screen.X) || !float.IsFinite(screen.Y)) { last = null; continue; }
+            var display = ImGui.GetIO().DisplaySize;
+            if (screen.X < 0 || screen.Y < 0 || screen.X > display.X || screen.Y > display.Y)
+            {
+                DrawLabel(draw, Vector2.Clamp(screen, new Vector2(25, 90), display - new Vector2(110, 100)), $"Go to #{index}", 0xFF55CCFF);
+                last = null;
+                continue;
+            }
             if (last is { } p) draw.AddLine(p, screen, 0xCCFFBB55, 2);
             draw.AddCircleFilled(screen, 13, 0xCC17212C, 20);
             draw.AddCircle(screen, 13, 0xFF55CCFF, 20, 2);
@@ -369,12 +410,12 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
         foreach (var bar in bars)
         {
             RemnantState? state = states.GetValueOrDefault(bar.EntityId);
-            var plan = state is { Activated: >= 2 } ? RemnantPlan.Unresolved : RuneshapePlanner.Plan(bar, area.CurrentAreaLevel, Settings);
-            if (state is not { Activated: >= 2 } && observedRecipes.TryGetValue(bar.EntityId, out var observed) && observed.Signature == Signature(bar))
+            var plan = state is { Activated: >= 3 } ? RemnantPlan.Unresolved : RuneshapePlanner.Plan(bar, area.CurrentAreaLevel, Settings);
+            if (state is not { Activated: >= 3 } && observedRecipes.TryGetValue(bar.EntityId, out var observed) && observed.Signature == Signature(bar))
             {
-                var verified = observed.Recipes.Where(recipe => RuneshapePlanner.MatchesSockets(bar, recipe.Runes))
+                var verified = observed.Recipes.Where(recipe => recipe.Runes.Length <= bar.Sockets.Count)
                     .Select(recipe => RuneshapePlanner.CreateOption(bar, recipe, Settings)).ToArray();
-                if (verified.Length > 0) plan = RuneshapePlanner.FromOptions(verified, Settings, false);
+                if (verified.Length > 0) plan = RuneshapePlanner.FromOptions(verified, Settings, observed.Complete);
             }
             choices[bar.EntityId] = plan;
         }
@@ -407,7 +448,7 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
             {
                 var socket = bar.Sockets[index];
                 if (socket.Unresolved || !socket.Propagates) continue;
-                RuneDefinition? predicted = socket.Rune ?? (best != null && index < best.Recipe.Runes.Length ? best.Recipe.Runes[index] : null);
+                RuneDefinition? predicted = best != null && index < best.Recipe.Runes.Length ? best.Recipe.Runes[index] : socket.Rune;
                 if (predicted == null || !Settings.IsPreferred(predicted)) continue;
                 RuneTier tier = Settings.TierFor(predicted);
                 if (socket.Rune != null && !reader.IsCurrent(socket)) continue;
@@ -421,7 +462,7 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
                 if (Settings.ShowGoldSocket) draw.AddCircle(center, radius + 3, 0xFF42DAFFu, 32, 2);
                 if (Settings.ShowNames)
                 {
-                    string label = socket.Rune == null
+                    string label = predicted != socket.Rune
                         ? $"{tier} {predicted.Name} → {best!.Recipe.Name}"
                         : $"{tier} {predicted.Name} · GOLD";
                     if (!Settings.ShowAdvice && Settings.ShowSocketCount) label += $" · {bar.Sockets.Count}";
@@ -447,7 +488,7 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
             var goldSlots = focusedBar.Sockets.Select((socket, index) => (socket, index)).Where(pair => pair.socket.Propagates).ToArray();
             ImGui.TextUnformatted($"Remnant #{focusedBar.EntityId} · {focusedBar.Sockets.Count} slots");
             ImGui.TextColored(Settings.SSColor, "Gold slot: " + string.Join(", ", goldSlots.Select(pair => $"#{pair.index + 1} {pair.socket.Rune?.Name ?? "empty"}")));
-            if (recipeOpen) ImGui.TextUnformatted($"Gold runes read in game: {recipeMarkers.Count}");
+            if (recipeOpen) ImGui.TextUnformatted($"Offered rows read: {visibleRecipeCount} · preferred gold: {recipeMarkers.Count}");
             ImGui.TextUnformatted($"{(focusedLive ? "Visible recipe rows" : focusedPlan.Estimated ? "Possible recipes (unverified)" : "Preferred family recipes")}: {focusedPlan.Preferred.Length}/{focusedPlan.Available.Length}");
             foreach (var option in focusedPlan.Preferred.Take(6))
             {
@@ -458,7 +499,9 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
                 ImGui.TextColored(color, $"{propagation} · {option.Weight}");
                 ImGui.SameLine(); ImGui.TextUnformatted($"{option.Recipe.Name} ({option.Recipe.Runes.Length})");
             }
-            if (focusedPlan.Preferred.Length == 0) ImGui.TextUnformatted(focusedPlan.Resolved ? "No enabled tier can occupy the gold slot." : "Recipe family not confirmed. Open the Remnant list.");
+            if (focusedPlan.Preferred.Length == 0) ImGui.TextUnformatted(focusedPlan.Resolved ? "No enabled tier can occupy the gold slot." : recipeOpen ? "Matching offered recipes to this Remnant…" : "Open the Remnant list to confirm recipes.");
+            RuneAdvice advice = RuneRecommendation.Evaluate(focusedBar, states.GetValueOrDefault(focusedBar.EntityId), Settings, focusedPlan);
+            if (Settings.ShowAdvice) ImGui.TextColored(advice.Preferred ? Settings.KeepColor : advice.Decision is RuneDecision.Reroll or RuneDecision.Rerolled ? Settings.RerollColor : Settings.ReviewColor, AdviceLabel(advice));
         }
         ImGui.End();
     }
@@ -473,26 +516,22 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
             if (!Settings.Shows(tier)) continue;
             uint color = ImGui.ColorConvertFloat4ToU32(Settings.Color(tier));
             draw.AddRect(pos - new Vector2(2), pos + size + new Vector2(2), color, 4, ImDrawFlags.None, 3);
-            DrawLabel(draw, pos - new Vector2(0, ImGui.GetTextLineHeight() + 2), $"{tier} {marker.Rune.Name} · GOLD", color);
+            DrawLabel(draw, pos - new Vector2(0, ImGui.GetTextLineHeight() + 2), $"{tier} {marker.Rune.Name} · GOLD #{marker.GoldIndex + 1}", color);
         }
     }
 
     private static string Signature(RemnantBar bar) => string.Join("|", bar.Sockets.Select(s => $"{s.Rune?.Id}:{s.Propagates}:{s.Unresolved}"));
-    private static bool IsRecipeForBar(RemnantBar bar, RecipeRuneMarker marker) =>
-        marker.GoldIndex >= 0 && marker.GoldIndex < bar.Sockets.Count
-        && bar.Sockets[marker.GoldIndex].Propagates
-        && marker.GoldIndex < marker.Runes.Length && marker.Runes[marker.GoldIndex] == marker.Rune
-        && RuneshapePlanner.MatchesSockets(bar, marker.Runes);
-
-    private void DrawAdvice(ImDrawListPtr draw, Vector2 position, Vector2 size, RuneAdvice advice, int sockets, bool predicted)
-    {
-        string label = advice.Decision switch
+    private static string AdviceLabel(RuneAdvice advice) => advice.Decision switch
         {
             RuneDecision.Keep => "KEEP", RuneDecision.Reroll => "REROLL",
             RuneDecision.Rerolled => advice.Preferred ? "KEEP" : "PASS",
-            RuneDecision.Selected => advice.Preferred ? "KEEP" : "CHANGE / PASS",
+            RuneDecision.Selected => advice.CurrentPreferred ? "KEEP" : advice.Preferred ? "CHANGE RECIPE" : "CHANGE / PASS",
             RuneDecision.Active => "ACTIVE", _ => "CHECK"
         };
+
+    private void DrawAdvice(ImDrawListPtr draw, Vector2 position, Vector2 size, RuneAdvice advice, int sockets, bool predicted)
+    {
+        string label = AdviceLabel(advice);
         if (predicted && advice.Decision == RuneDecision.Keep) label = "PLAN: KEEP";
         Vector4 tint = advice.Decision switch
         {
@@ -541,6 +580,7 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
         lastFocusTime = nextRouteScan = 0;
         explosiveRoute = [];
         placedChargeIds.Clear(); lastPlacedCharge = 0;
+        lastDetonatorPosition = null;
         diagnostics.Clear();
         areaAddress = uiRoot = 0;
         nextScan = 0;

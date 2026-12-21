@@ -2,7 +2,7 @@ namespace RemnantRunes;
 
 internal enum RuneDecision { Keep, Reroll, Review, Rerolled, Selected, Active }
 internal readonly record struct RemnantState(long Activated, bool Rerolled);
-internal readonly record struct RuneAdvice(RuneDecision Decision, int Score, int Filled, int Propagating, int PropagationSlots, int Unknown, bool Preferred);
+internal readonly record struct RuneAdvice(RuneDecision Decision, int Score, int Filled, int Propagating, int PropagationSlots, int Unknown, bool Preferred, bool CurrentPreferred);
 
 internal static class RuneRecommendation
 {
@@ -13,11 +13,12 @@ internal static class RuneRecommendation
             .Select(slot => slot.Rune!).DistinctBy(rune => rune.Id).ToArray();
         int unknown = bar.Sockets.Count(slot => slot.Unresolved);
         int goldCount = bar.Sockets.Count(slot => slot.Propagates);
-        bool selected = state is { Activated: >= 2 } || known.Length == bar.Sockets.Count;
-        var best = selected || plan?.Estimated == true ? null : plan?.Preferred.FirstOrDefault();
+        bool selected = state is { Activated: >= 2 } || (state == null && known.Length == bar.Sockets.Count && plan?.Resolved != true);
+        var best = plan?.Estimated == true ? null : plan?.Preferred.FirstOrDefault();
         bool preferred = currentGold.Length > 0 || best != null;
         int score = Math.Max(currentGold.Sum(settings.Weight), best?.Weight ?? 0);
-        bool resolved = unknown == 0 && goldCount > 0 && (selected || plan?.Resolved == true || preferred);
+        bool noPossiblePreferred = plan is { Estimated: true, Available.Length: > 0, Preferred.Length: 0 };
+        bool resolved = unknown == 0 && goldCount > 0 && (selected || plan?.Resolved == true || preferred || noPossiblePreferred);
 
         RuneDecision decision;
         if (state is { Activated: >= 3 }) decision = RuneDecision.Active;
@@ -25,6 +26,6 @@ internal static class RuneRecommendation
         else if (state is { Activated: 2 }) decision = RuneDecision.Selected;
         else if (state is { Rerolled: true }) decision = RuneDecision.Rerolled;
         else decision = preferred ? RuneDecision.Keep : RuneDecision.Reroll;
-        return new(decision, score, known.Length, known.Count(slot => slot.Propagates), goldCount, unknown, preferred);
+        return new(decision, score, known.Length, known.Count(slot => slot.Propagates), goldCount, unknown, preferred, currentGold.Length > 0);
     }
 }
