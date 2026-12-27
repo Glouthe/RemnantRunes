@@ -186,14 +186,16 @@ public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
         }
         // Atlas is a large panel. Read Island Rumours before skipping world-space indicators.
         var ui = game.GameUi;
-        if (ui.Atlas.Address != 0 && ui.Atlas.IsVisible && ui.WorldMapPanel.IsVisible)
-        {
-            if (Settings.AtlasRumours.Enabled) DrawAtlasRumours(root);
-            else if (rumourRows.Count > 0) ResetRumours();
-            return;
-        }
-        if (nextRumourScan != 0) ResetRumours();
         bool largePanel = game.GameUi.IsAnyLargePanelOpen;
+        bool atlasOpen = (ui.Atlas.Address != 0 && ui.Atlas.IsVisible)
+            || (ui.WorldMapPanel.Address != 0 && ui.WorldMapPanel.IsVisible);
+        if (Settings.AtlasRumours.Enabled && (atlasOpen || largePanel || Settings.AtlasRumours.Trace))
+        {
+            DrawAtlasRumours(root, atlasOpen);
+            DrawRumourDiagnostics();
+            if (atlasOpen || sawRumourHeader || rumourRows.Count > 0) return;
+        }
+        else if (nextRumourScan != 0) ResetRumours();
         bool wantsRecipes = Settings.ShowRecipeGuide || Settings.HighlightRecipeRows || Settings.ShowAdvice;
         if (wantsRecipes && (largePanel || Environment.TickCount64 - lastFocusTime < 3000 || recipeOpen) && Environment.TickCount64 >= nextRecipeScan)
         {

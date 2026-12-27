@@ -60,7 +60,7 @@ internal static class IslandRumours
     internal static IEnumerable<(IslandRumour Entry, int Row, int Count)> ReadLines(string label)
     {
         if (string.IsNullOrWhiteSpace(label) || label.Length > 1024) yield break;
-        string[] lines = Markup.Replace(label, "$1").Replace("\\n", "\n").Trim().Split('\n');
+        string[] lines = Markup.Replace(label.Replace("<br>", "\n", StringComparison.OrdinalIgnoreCase), "$1").Replace("\\n", "\n").Trim().Split('\n');
         for (int row = 0; row < lines.Length; row++)
         {
             string hint = lines[row].Trim();
@@ -68,6 +68,10 @@ internal static class IslandRumours
             int colon = hint.IndexOf(':');
             if (colon >= 0 && Key(hint[..colon]) is "islandrumours" or "islandrumors" or "rumour" or "rumor" or "rumours" or "rumors")
                 hint = hint[(colon + 1)..];
+            // Rumours can be prefixed with a pin number or styled as [id|display text].
+            hint = hint.TrimStart(' ', '#', '0', '1', '2', '3', '4', '5', '.', ')', '-', '•', ':');
+            int pipe = hint.LastIndexOf('|');
+            if (pipe >= 0 && hint.StartsWith('[') && hint.EndsWith(']')) hint = hint[(pipe + 1)..^1];
             if (ByHint.TryGetValue(Key(hint), out var entry))
                 yield return (entry, row, lines.Length);
         }
@@ -77,6 +81,7 @@ internal static class IslandRumours
 public sealed class IslandOptions
 {
     public bool Enabled = true;
+    public bool Trace;
     public bool ShowIsland = true;
     public bool ShowReward = true;
     public bool Compact;
