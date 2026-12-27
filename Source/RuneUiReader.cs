@@ -64,7 +64,7 @@ internal sealed record RuneSocket(nint Address, nint IconAddress, RuneDefinition
 internal sealed record RemnantBar(nint Address, uint EntityId, IReadOnlyList<RuneSocket> Sockets);
 internal sealed record RecipeRuneMarker(nint Address, RuneDefinition Rune, int GoldIndex, nint RewardAddress, string RewardText);
 
-internal sealed class RuneUiReader(IRemnantMemory memory)
+internal sealed partial class RuneUiReader(IRemnantMemory memory)
 {
     // Verified on GameHelper 3.0.8 with live Remnant rows and the user's F10 UI tree.
     private static readonly int[] WorldLabelPath = [8, 0, 0];
@@ -203,14 +203,14 @@ internal sealed class RuneUiReader(IRemnantMemory memory)
 
     internal bool IsCurrent(RecipeRuneMarker marker) => TryElement(marker.Address, out _)
         && TryElement(marker.RewardAddress, out _) && UiElementBase.ReadLabelText(marker.RewardAddress) == marker.RewardText;
-    private IEnumerable<nint> VisibleTree(nint root, int limit)
+    private IEnumerable<nint> VisibleTree(nint root, int limit, nint skip = 0, nint skipBranch = 0)
     {
         var pending = new Queue<nint>();
         var visited = new HashSet<nint>();
         pending.Enqueue(root);
         while (pending.TryDequeue(out nint address) && visited.Count < limit)
         {
-            if (!visited.Add(address) || !TryRawElement(address, out var element)
+            if (address == skip || address == skipBranch || !visited.Add(address) || !TryRawElement(address, out var element)
                 || (address != root && !UiElementBaseFuncs.IsVisibleChecker(element.Flags))) continue;
             yield return address;
             foreach (nint child in Children(element.ChildrensPtr, 4096)) pending.Enqueue(child);

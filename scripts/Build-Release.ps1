@@ -30,7 +30,7 @@ Copy-Item $dll $stage
 if (Test-Path "$root/Localization") { Copy-Item "$root/Localization" $stage -Recurse }
 $descriptions = @{
     LootValuePlus = 'Market prices, Ritual and Runeshape rewards, stash and backpack totals.'
-    RemnantRunes = 'Expedition rune priorities and propagation recipe guidance.'
+    RemnantRunes = 'Expedition rune advice, recipe guidance and Atlas Island Rumour tiers.'
     Stashie = 'Inventory-to-stash routing with configurable tabs and affinities.'
 }
 $manifest = [ordered]@{name=$name; version=$Version; repository="https://github.com/$Repository"; gameHelper=@{min=$hostVersion}; description=$descriptions[$name]}

@@ -13,6 +13,14 @@ The plugin highlights the gold propagation sockets that can carry useful modifie
 
 Use **Plugins > Check for updates** to install later releases. The [Releases page](https://github.com/Glouthe/RemnantRunes/releases) contains compatible packages and version-specific changes.
 
+## Atlas: Island Rumours
+
+Open the ocean Atlas and hover a ship to reveal its **Island Rumours**. Each visible English hint gets a coloured tier, the predicted island and a short reward note. Multiple visible rows, including duplicates, are handled individually. The game must expose the hint in its UI. The overlay does not reveal hidden rumours or select an island.
+
+Open **Atlas: Island Rumours → Rumour tiers and rewards** in the plugin settings. The table doubles as a reference for all 20 hints. Choose a goal, show just S+ and A, switch off entire groups, or assign any entry another tier or **Hide**. These controls are independent of rune settings. Adjust position, spacing and vertical alignment, or choose compact labels. **Rune farm + reveals** narrows the list to the rune island, classic Expedition rewards and the extra reveal.
+
+The overlay reads GameHelper UI labels and element bounds. It does not capture the screen or use OCR. With diagnostics enabled, the Atlas status reports how many UI elements and matching rows were found. The grades are editable preferences, not guaranteed profit.
+
 ## Rune priorities
 
 The default priority profile follows the Fubgun Expedition strategy. Customize any tier, individual rune or weight in the plugin settings.
@@ -78,6 +86,8 @@ The route is experimental. It uses approximate geometry and available entity pos
 - Enable **Show diagnostics overlay** if a Remnant or recipe is missing. The diagnostics identify scanned Remnants and recipe matching status. When reporting a problem, include the open Runeshape Combinations panel and any diagnostics.
 
 ## Türkçe hızlı başlangıç
+
+Atlas'ta bir geminin söylenti listesini aç. **Atlas: Island Rumours** satırları otomatik etiketler. **Rumour tiers and rewards** altında hedef seçebilir, sadece S+ ve A'yı gösterebilir veya her söylentiyi ayrı ayrı değiştirebilirsin. İngilizce söylenti metinleri desteklenir. Bu ayarlar rune önceliklerinden bağımsızdır.
 
 Depo bağlantısını GameHelper'ın **Add from GitHub** bölümüne ekle. SS/S tier rünler varsayılan olarak gösterilir. Remnant'ın tarif ekranını açarak o taştaki golden slotlara gelebilecek rünleri karşılaştır. Rota önerisini denemek için **Experimental explosive route** seçeneğini aç; patlayıcı sayısı okunamazsa ayarlardan elle girebilirsin.
 

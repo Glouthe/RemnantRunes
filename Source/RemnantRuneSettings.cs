@@ -5,6 +5,7 @@ namespace RemnantRunes;
 
 public sealed class RemnantRuneSettings : IPSettings
 {
+    public IslandOptions AtlasRumours = new();
     public bool ShowSS = true;
     public bool ShowS = true;
     public bool ShowA;
@@ -74,6 +75,8 @@ public sealed class RemnantRuneSettings : IPSettings
 
     internal void Normalize()
     {
+        AtlasRumours ??= new();
+        AtlasRumours.Normalize();
         TierOverrides ??= [];
         WeightOverrides ??= [];
         ScanIntervalMs = Math.Clamp(ScanIntervalMs, 50, 1000);

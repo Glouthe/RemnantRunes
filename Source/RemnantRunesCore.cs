@@ -9,7 +9,7 @@ using ImGuiNET;
 
 namespace RemnantRunes;
 
-public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
+public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
 {
     private const string RemnantEntityPath = "Metadata/MiscellaneousObjects/Expedition2/Expedition2Encounter";
     private readonly GameHelperRemnantMemory memory = new();
@@ -86,6 +86,7 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
 
     public override void DrawSettings()
     {
+        DrawRumourOptions();
         ImGui.TextUnformatted("Expedition rune priorities");
         ImGui.Checkbox("SS##RemnantRunes", ref Settings.ShowSS); ImGui.SameLine(); ImGui.ColorEdit4("##SSColor", ref Settings.SSColor, ImGuiColorEditFlags.NoInputs);
         ImGui.Checkbox("S##RemnantRunes", ref Settings.ShowS); ImGui.SameLine(); ImGui.ColorEdit4("##SColor", ref Settings.SColor, ImGuiColorEditFlags.NoInputs);
@@ -183,6 +184,15 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
             areaAddress = area.Address;
             uiRoot = root;
         }
+        // Atlas is a large panel. Read Island Rumours before skipping world-space indicators.
+        var ui = game.GameUi;
+        if (ui.Atlas.Address != 0 && ui.Atlas.IsVisible && ui.WorldMapPanel.IsVisible)
+        {
+            if (Settings.AtlasRumours.Enabled) DrawAtlasRumours(root);
+            else if (rumourRows.Count > 0) ResetRumours();
+            return;
+        }
+        if (nextRumourScan != 0) ResetRumours();
         bool largePanel = game.GameUi.IsAnyLargePanelOpen;
         bool wantsRecipes = Settings.ShowRecipeGuide || Settings.HighlightRecipeRows || Settings.ShowAdvice;
         if (wantsRecipes && (largePanel || Environment.TickCount64 - lastFocusTime < 3000 || recipeOpen) && Environment.TickCount64 >= nextRecipeScan)
@@ -566,6 +576,7 @@ public sealed class RemnantRunesCore : PCore<RemnantRuneSettings>
 
     private void ClearMarkers()
     {
+        ResetRumours();
         bars.Clear();
         reader.Reset();
         states.Clear();
