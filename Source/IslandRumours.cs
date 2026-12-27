@@ -82,6 +82,8 @@ public sealed class IslandOptions
 {
     public bool Enabled = true;
     public bool Trace;
+    public bool GlowShips = true;
+    public bool ShipPreview = true;
     public bool ShowIsland = true;
     public bool ShowReward = true;
     public bool Compact;

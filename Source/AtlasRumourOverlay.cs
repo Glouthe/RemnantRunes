@@ -68,6 +68,39 @@ internal sealed partial class RuneUiReader
         return found;
     }
 
+    // Only descendants of this indexed ship are eligible for pre-hover hints.
+    // Skip pooled option lists that contain the entire catalogue.
+    internal IslandRumour[] ShipHints(nint ship)
+    {
+        if (!TryElement(ship, out _)) return [];
+        var pending = new Queue<nint>();
+        var visited = new HashSet<nint>();
+        var rows = new List<IslandRumour>();
+        pending.Enqueue(ship);
+        while (pending.TryDequeue(out var widget) && visited.Count < 180)
+        {
+            if (!visited.Add(widget) || !TryRawElement(widget, out var data)) continue;
+            string label = UiElementBase.ReadLabelText(widget);
+            if (!string.IsNullOrWhiteSpace(label))
+                foreach (var line in IslandRumours.ReadLines(label)) rows.Add(line.Entry);
+            if (rows.Count > 5) return [];
+            foreach (var address in Children(data.ChildrensPtr, 256))
+                if (TryRawElement(address, out var child) && child.ParentPtr == widget) pending.Enqueue(address);
+        }
+        return rows.ToArray();
+    }
+
+    internal bool InShip(nint address, nint ship)
+    {
+        for (int level = 0; level < 20 && address != 0 && ship != 0; level++)
+        {
+            if (address == ship) return true;
+            if (!TryElement(address, out var data)) break;
+            address = data.ParentPtr;
+        }
+        return false;
+    }
+
     internal bool CurrentRumour(RumourRow row, nint root, out Vector2 pos, out Vector2 size)
     {
         pos = size = default;
@@ -97,6 +130,14 @@ public sealed partial class RemnantRunesCore
     private string rumourMode = "Waiting for UI";
     private readonly List<(Vector2 Top, Vector2 Bottom)> rumourRegions = [];
     private long nextRumourScan;
+    private long nextShipRefresh;
+    private readonly Dictionary<(int X, int Y), List<IslandRumour>> oceanOffers = [];
+    private readonly Dictionary<(int X, int Y), (nint Owner, IslandRumour[] Rows)> shipHints = [];
+    private int visibleShips, mappedShips;
+    private nint lastHoverShip;
+    private long hoverSince;
+    private long nextShipHints;
+    private int nextShipIndex;
     private nint rumourAtlas;
     private string rumourStatus = "Open the Atlas and hover an ocean ship.";
 
@@ -104,12 +145,152 @@ public sealed partial class RemnantRunesCore
     {
         rumourRows.Clear();
         rumourRegions.Clear();
-        nextRumourScan = 0;
+        nextRumourScan = nextShipRefresh = 0;
+        oceanOffers.Clear();
+        shipHints.Clear();
+        lastHoverShip = 0;
+        nextShipIndex = 0;
+        nextShipHints = 0;
+        hoveredRegion = null;
+        visibleShips = mappedShips = 0;
         rumourAtlas = 0;
         atlasRetryUntil = 0;
         placedRumours = 0;
         sawRumourHeader = atlasPanelWasVisible = false;
         rumourStatus = "Waiting for the Atlas.";
+    }
+
+    // No modifier key is needed. Resolve offers from Atlas node components before
+    // the game decides whether to display a tooltip. Re-read button positions as the Atlas pans.
+    private void DrawOceanShips(long now)
+    {
+        var ui = Core.States.InGameStateObject.GameUi;
+        if (rumourAtlas != ui.Atlas.Address)
+        {
+            oceanOffers.Clear();
+            shipHints.Clear();
+            nextShipRefresh = 0;
+        }
+        if (now >= nextShipRefresh)
+        {
+            nextShipRefresh = now + 400;
+            oceanOffers.Clear();
+            foreach (var map in ui.AtlasMaps)
+            {
+                if (string.IsNullOrEmpty(map.MapId) || OceanOffers.Resolve(map.MapId) is not { } entry) continue;
+                var key = OceanOffers.Region(map.GridPosition.X, map.GridPosition.Y);
+                if (!oceanOffers.TryGetValue(key, out var list)) oceanOffers[key] = list = [];
+                list.Add(entry);
+            }
+        }
+        // Some clients populate a ship's child labels without populating its area nodes.
+        // Bound the secondary scan so opening the Atlas with many ships does not stall rendering.
+        if (now >= nextShipHints && ui.AtlasOceanButtons.Count > 0 && memory.Bind())
+        {
+            nextShipHints = now + 140;
+            int count = ui.AtlasOceanButtons.Count;
+            for (int i = 0, reads = 0; i < count && reads < 4; i++)
+            {
+                if (nextShipIndex >= count) nextShipIndex = 0;
+                var ship = ui.AtlasOceanButtons[nextShipIndex++];
+                var key = OceanOffers.Region(ship.GridPosition.X, ship.GridPosition.Y);
+                if (!ship.IsVisible || oceanOffers.ContainsKey(key)) continue;
+                reads++;
+                var entries = reader.ShipHints(ship.Address);
+                if (entries.Length > 0) shipHints[key] = (ship.Address, entries);
+                else if (ship.Address != lastHoverShip) shipHints.Remove(key);
+            }
+        }
+        var opts = Settings.AtlasRumours;
+        var draw = ImGui.GetBackgroundDrawList();
+        var mouse = ImGui.GetIO().MousePos;
+        var screen = ImGui.GetIO().DisplaySize;
+        visibleShips = mappedShips = 0;
+        nint hover = 0;
+        (int X, int Y) hovered = default;
+        Vector2 anchor = default;
+        float closest = float.MaxValue;
+        foreach (var button in ui.AtlasOceanButtons)
+        {
+            if (!button.IsVisible) continue;
+            var ship = ui.Atlas[button.Index];
+            if (ship == null || ship.Address != button.Address || !ship.IsVisible) continue;
+            var pos = ship.Position;
+            var size = ship.Size;
+            if (size.X < 4 || size.Y < 4 || !float.IsFinite(pos.X + pos.Y + size.X + size.Y)) continue;
+            var center = pos + size / 2;
+            if (center.X < 0 || center.Y < 0 || center.X > screen.X || center.Y > screen.Y) continue;
+            visibleShips++;
+            var key = OceanOffers.Region(button.GridPosition.X, button.GridPosition.Y);
+            float distance = Vector2.DistanceSquared(mouse, center);
+            if (distance < closest && mouse.X >= pos.X && mouse.Y >= pos.Y
+                && mouse.X <= pos.X + size.X && mouse.Y <= pos.Y + size.Y)
+            {
+                closest = distance;
+                hover = button.Address;
+                hovered = key;
+                anchor = center;
+            }
+            IReadOnlyList<IslandRumour>? offers = oceanOffers.GetValueOrDefault(key);
+            if (offers == null && shipHints.TryGetValue(key, out var hint) && hint.Owner == button.Address) offers = hint.Rows;
+            if (offers == null) continue;
+            mappedShips++;
+            var best = OceanOffers.Best(offers, opts);
+            if (!opts.GlowShips || best == null || opts.Tier(best) != "S+") continue;
+            float radius = Math.Clamp(Math.Max(size.X, size.Y) * .56f, 15, 55);
+            float pulse = .5f + .5f * MathF.Sin(now * .005f);
+            draw.AddCircle(center, radius + 3 + 4 * pulse, 0x5740CBFF, 40, 5);
+            draw.AddCircle(center, radius, 0xFF40DEFF, 40, 2.5f);
+            DrawLabel(draw, center + new Vector2(8, -radius - 17), "S+", 0xFF40DEFF);
+        }
+        if (hover != lastHoverShip)
+        {
+            lastHoverShip = hover;
+            hoverSince = now;
+            nextRumourScan = 0;
+            rumourRows.Clear();
+        }
+        hoveredRegion = hover == 0 ? null : hovered;
+        hoverPoint = anchor;
+    }
+
+    private (int X, int Y)? hoveredRegion;
+    private Vector2 hoverPoint;
+
+    private void DrawShipPreview()
+    {
+        if (hoveredRegion is not { } key) return;
+        if (placedRumours > 0 && rumourRows.Count > 0)
+        {
+            // Only associate a live tooltip with its ship if the label belongs to that ship.
+            var direct = rumourRows.Where(r => reader.InShip(r.Address, lastHoverShip)).Select(r => r.Entry).ToArray();
+            if (direct.Length is > 0 and <= 5) shipHints[key] = (lastHoverShip, direct);
+            return;
+        }
+        if (!Settings.AtlasRumours.ShipPreview) return;
+        IReadOnlyList<IslandRumour>? offers = oceanOffers.GetValueOrDefault(key);
+        if (offers == null && shipHints.TryGetValue(key, out var hint) && hint.Owner == lastHoverShip) offers = hint.Rows;
+        if (offers == null)
+        {
+            if (Environment.TickCount64 - hoverSince > 450)
+                DrawLabel(ImGui.GetBackgroundDrawList(), new(22, 124), "Ship: no known islands yet - open Island Rumours once", 0xFF90DDFF);
+            return;
+        }
+        var display = ImGui.GetIO().DisplaySize;
+        var draw = ImGui.GetBackgroundDrawList();
+        var opts = Settings.AtlasRumours;
+        int i = 0;
+        foreach (var entry in offers.Where(opts.Show).OrderBy(e => Array.IndexOf(IslandRumours.Tiers, opts.Tier(e))).Take(12))
+        {
+            string line = $"{entry.Hint}  {opts.Label(entry)}";
+            var measure = ImGui.CalcTextSize(line);
+            float x = hoverPoint.X + 65;
+            if (x + measure.X > display.X - 10) x = hoverPoint.X - measure.X - 65;
+            float y = Math.Max(20, hoverPoint.Y - 64) + i * (measure.Y + 8);
+            if (y + measure.Y > display.Y - 6) break;
+            DrawLabel(draw, new(Math.Max(7, x), y), line, ImGui.ColorConvertFloat4ToU32(RumourColor(opts.Tier(entry))));
+            i++;
+        }
     }
 
     private void DrawAtlasRumours(nint root, bool panelKnown)
@@ -121,6 +302,7 @@ public sealed partial class RemnantRunesCore
             var map = ui.WorldMapPanel.Address;
             long now = Environment.TickCount64;
             if (now < atlasRetryUntil) return;
+            DrawOceanShips(now);
             if (now >= nextRumourScan || atlas != rumourAtlas || panelKnown != atlasPanelWasVisible)
             {
                 rumourAtlas = atlas;
@@ -131,10 +313,12 @@ public sealed partial class RemnantRunesCore
                 if (!memory.Bind())
                 {
                     rumourRows.Clear();
+                    placedRumours = 0;
+                    DrawShipPreview();
                     rumourStatus = "GameHelper UI reader unavailable.";
                     return;
                 }
-                var ships = ui.AtlasOceanButtons.Where(b => b.IsVisible).Select(b => b.Address).ToArray();
+                var ships = ui.AtlasOceanButtons.Where(b => b.IsVisible).OrderByDescending(b => b.Address == lastHoverShip).Select(b => b.Address).ToArray();
                 rumourRows = reader.ReadRumours(root, atlas, map, ui.ChatParent.Address, ships,
                     out int scanned, out int labels, out bool header);
                 sawRumourHeader = header;
@@ -182,6 +366,7 @@ public sealed partial class RemnantRunesCore
                 rumourRegions.Add((point.Value, point.Value + measured));
                 placedRumours++;
             }
+            DrawShipPreview();
         }
         catch (Exception ex)
         {
@@ -194,10 +379,10 @@ public sealed partial class RemnantRunesCore
 
     private void DrawRumourDiagnostics()
     {
-        if (sawRumourHeader && rumourRows.Count == 0)
+        if (sawRumourHeader && rumourRows.Count == 0 && !hoveredRegion.HasValue)
             DrawLabel(ImGui.GetBackgroundDrawList(), new(16, 101), "Island Rumours: panel found, no English entries matched", 0xFF90DDFF);
         if ((Settings.ShowDiagnostics || Settings.AtlasRumours.Trace) && Settings.AtlasRumours.Enabled)
-            DrawLabel(ImGui.GetBackgroundDrawList(), new(16, 75), $"{rumourStatus} | drawn: {placedRumours}", 0xFF90DDFF);
+            DrawLabel(ImGui.GetBackgroundDrawList(), new(16, 75), $"{rumourStatus} | drawn: {placedRumours} | ships: {mappedShips}/{visibleShips}", 0xFF90DDFF);
     }
 
     private static Vector4 RumourColor(string tier) => tier switch
@@ -213,7 +398,10 @@ public sealed partial class RemnantRunesCore
     {
         var options = Settings.AtlasRumours;
         ImGui.Checkbox("Atlas: Island Rumours", ref options.Enabled);
-        ImGui.TextWrapped($"{rumourStatus} | drawn: {placedRumours}");
+        ImGui.Checkbox("Glow S+ ships", ref options.GlowShips);
+        ImGui.Checkbox("Preview known islands on hover", ref options.ShipPreview);
+        ImGui.TextUnformatted($"Ships: {visibleShips} on screen / {mappedShips} matched");
+        ImGui.TextWrapped($"{rumourStatus} | drawn: {placedRumours} | ships: {mappedShips}/{visibleShips}");
         ImGui.Checkbox("Show Atlas scan status", ref options.Trace);
         if (!ImGui.TreeNode("Rumour tiers and rewards##island-rumours")) return;
         ImGui.PushID("island-rumours");
@@ -229,7 +417,7 @@ public sealed partial class RemnantRunesCore
         ImGui.SliderInt("Gap (px)", ref options.Gap, 0, 100);
         ImGui.SliderInt("Vertical offset (px)", ref options.OffsetY, -120, 120);
 
-        ImGui.TextWrapped("Open Island Rumours on an Atlas ship. Rows appear only when the game exposes their text. Hidden rumours are not counted.");
+        ImGui.TextWrapped("Gold rings mark S+ ships. Hover for the known islands. Visible rumour rows get individual labels.");
         ImGui.TextWrapped("Rune farm + reveals: the rune island, classic Expedition drops and the three leylines. Your tier overrides are kept.");
         if (ImGui.Button("Reset island tiers")) options.Overrides.Clear();
         ImGui.SameLine();

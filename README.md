@@ -21,6 +21,12 @@ Open **Atlas: Island Rumours → Rumour tiers and rewards** in the plugin settin
 
 The overlay reads GameHelper UI labels and element bounds. It does not capture the screen or use OCR. With diagnostics enabled, the Atlas status reports how many UI elements and matching rows were found. The grades are editable preferences, not guaranteed profit.
 
+## Ocean ships and locked Remnants
+
+- **Glow S+ ships** draws a pulsing gold ring on visible ships whose Atlas region contains an enabled S+ island. **Preview known islands on hover** shows known island rewards when pointing at a ship, without a modifier key. The data comes from GameHelper Atlas maps and ship UI components, not the screen. Entries may be absent until the game supplies their IDs or the ship's own labels. Region previews can include maps beyond the rumour list. The game's visible rows take priority when present.
+- **Show Atlas scan status** includes the number of visible ships and matched regions. Panning and zooming use the live ship position.
+- Already activated and rerolled Remnants are excluded from recipe and reroll advice. Random activation with Liquid Verisium cannot be redirected. Recipe boxes only draw on confirmed matching rune icons. A missing or ambiguous icon does not put a box over the reward text.
+
 ## Rune priorities
 
 The default priority profile follows the Fubgun Expedition strategy. Customize any tier, individual rune or weight in the plugin settings.

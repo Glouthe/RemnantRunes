@@ -187,7 +187,7 @@ public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
         // Atlas is a large panel. Read Island Rumours before skipping world-space indicators.
         var ui = game.GameUi;
         bool largePanel = game.GameUi.IsAnyLargePanelOpen;
-        bool atlasOpen = (ui.Atlas.Address != 0 && ui.Atlas.IsVisible)
+        bool atlasOpen = (ui.Atlas.Address != 0 && (ui.Atlas.IsVisible || ui.AtlasOceanButtons.Count > 0))
             || (ui.WorldMapPanel.Address != 0 && ui.WorldMapPanel.IsVisible);
         if (Settings.AtlasRumours.Enabled && (atlasOpen || largePanel || Settings.AtlasRumours.Trace))
         {
@@ -204,19 +204,36 @@ public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
             {
                 if (memory.Bind())
                 {
-                    if (bars.Count == 0 || !recipeOpen) Scan(area, root);
+                    if (!recipeOpen || bars.Count == 0) Scan(area, root);
+                    else
+                    {
+                        // State changes while the recipe picker is open. Retain the last seed until
+                        // the picker closes, but never keep advice for a newly activated encounter.
+                        foreach (var entity in area.AwakeEntities.Values)
+                            if (entity.IsValid && states.ContainsKey(entity.Id))
+                                states[entity.Id] = ReadState(entity);
+                    }
                     var rows = reader.ScanRecipeRows(root, out recipeOpen, out bool complete);
                     visibleRecipeCount = rows.Count;
                     recipeMarkers.Clear();
                     focusedLive = false;
-                    if (recipeOpen && rows.Count > 0)
+                    if (recipeOpen && focusedBar != null && states.GetValueOrDefault(focusedBar.EntityId) is { Locked: true })
                     {
-                        var candidates = bars.Select(bar => (Bar: bar, Result: LiveRecipeResolver.Match(bar, rows, complete)))
+                        observedRecipes.Remove(focusedBar.EntityId);
+                        focusedPlan = RemnantPlan.Unresolved;
+                    }
+                    else if (recipeOpen && rows.Count > 0)
+                    {
+                        var candidates = bars.Where(bar => states.GetValueOrDefault(bar.EntityId) is not { Locked: true })
+                            .Select(bar => (Bar: bar, Result: LiveRecipeResolver.Match(bar, rows, complete)))
                             .Where(pair => pair.Result.Matches.Length > 0).ToArray();
                         int mostMatches = candidates.Select(pair => pair.Result.Matches.Length).DefaultIfEmpty(0).Max();
                         candidates = candidates.Where(pair => pair.Result.Matches.Length == mostMatches).ToArray();
-                        var selected = candidates.Length == 1 ? candidates[0] : candidates.FirstOrDefault(pair => pair.Bar.EntityId == focusedBar?.EntityId);
-                        if (selected.Bar != null)
+                        var selected = candidates.Length == 1 ? candidates[0] : default;
+                        if (selected.Bar == null && candidates.Length > 1 && focusedBar != null
+                            && Environment.TickCount64 - lastFocusTime < 3000)
+                            selected = candidates.FirstOrDefault(pair => pair.Bar.EntityId == focusedBar.EntityId);
+                        if (selected.Bar != null && selected.Result != null)
                         {
                             focusedBar = selected.Bar;
                             var liveOptions = selected.Result.Matches.Select(match => RuneshapePlanner.CreateOption(focusedBar, match.Recipe, Settings)).ToArray();
@@ -228,10 +245,9 @@ public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
                                     .Where(pair => pair.socket.Propagates && Settings.IsPreferred(match.Recipe.Runes[pair.index])).ToArray();
                                 foreach (var slot in gold)
                                 {
-                                    bool hasSlot = match.Row.Slots.Length == match.Recipe.Runes.Length;
-                                    recipeMarkers.Add(new(hasSlot ? match.Row.Slots[slot.index] : match.Row.Address,
+                                    if (match.Row.Slots.Length != match.Recipe.Runes.Length) continue;
+                                    recipeMarkers.Add(new(match.Row.Slots[slot.index],
                                         match.Recipe.Runes[slot.index], slot.index, match.Row.Address, match.Row.Text));
-                                    if (!hasSlot) break;
                                 }
                             }
                             string signature = Signature(focusedBar);
@@ -284,6 +300,7 @@ public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
         var cursor = ImGui.GetIO().MousePos;
         foreach (var bar in bars)
         {
+            if (states.GetValueOrDefault(bar.EntityId) is { Locked: true }) continue;
             if (!reader.IsCurrent(bar) || !PluginUiElementReflection.TryGetAbsoluteRect(bar.Address, out Vector2 pos, out Vector2 size)) continue;
             bool mouseOnBar = cursor.X >= pos.X - 20 && cursor.X <= pos.X + size.X + 35 && cursor.Y >= pos.Y - 15 && cursor.Y <= pos.Y + size.Y + 20;
             if (!mouseOnBar && game.MouseOverEntity.Id != bar.EntityId) continue;
@@ -352,7 +369,7 @@ public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
         var targets = new List<RouteTarget>();
         foreach (var bar in bars)
         {
-            if (states.GetValueOrDefault(bar.EntityId) is { Activated: >= 3 }) continue;
+            if (states.GetValueOrDefault(bar.EntityId) is { Locked: true }) continue;
             var entity = entities.FirstOrDefault(e => e.Id == bar.EntityId);
             if (entity == null || !TryGrid(entity, out var position) || placedPositions.Any(p => Vector2.Distance(p, position) <= radius)) continue;
             if (entity.TryGetComponent<StateMachine>(out var remnantMachine) && remnantMachine.States.Any(s => s.Name == "in_range" && s.Value != 0)) continue;
@@ -401,7 +418,8 @@ public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
         if (!entity.TryGetComponent<StateMachine>(out var machine)) return null;
         var activated = machine.States.FirstOrDefault(state => state.Name == "activated");
         var rerolled = machine.States.FirstOrDefault(state => state.Name == "is_rerolled");
-        return activated == null || rerolled == null ? null : new(activated.Value, rerolled.Value != 0);
+        if (rerolled?.Value is > 0 || activated?.Value is >= 2) return new(activated?.Value ?? 0, rerolled?.Value is > 0);
+        return activated == null || rerolled == null ? null : new(activated.Value, false);
     }
 
     private void Scan(AreaInstance area, nint root)
@@ -422,8 +440,19 @@ public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
         foreach (var bar in bars)
         {
             RemnantState? state = states.GetValueOrDefault(bar.EntityId);
-            var plan = state is { Activated: >= 3 } ? RemnantPlan.Unresolved : RuneshapePlanner.Plan(bar, area.CurrentAreaLevel, Settings);
-            if (state is not { Activated: >= 3 } && observedRecipes.TryGetValue(bar.EntityId, out var observed) && observed.Signature == Signature(bar))
+            if (state is { Locked: true })
+            {
+                observedRecipes.Remove(bar.EntityId);
+                if (focusedBar?.EntityId == bar.EntityId)
+                {
+                    focusedBar = null;
+                    focusedPlan = RemnantPlan.Unresolved;
+                    lastFocusTime = 0;
+                    recipeMarkers.Clear();
+                }
+            }
+            var plan = state is { Locked: true } ? RemnantPlan.Unresolved : RuneshapePlanner.Plan(bar, area.CurrentAreaLevel, Settings);
+            if (state is not { Locked: true } && observedRecipes.TryGetValue(bar.EntityId, out var observed) && observed.Signature == Signature(bar))
             {
                 var verified = observed.Recipes.Where(recipe => recipe.Runes.Length <= bar.Sockets.Count)
                     .Select(recipe => RuneshapePlanner.CreateOption(bar, recipe, Settings)).ToArray();
@@ -453,7 +482,7 @@ public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
             if (!reader.IsCurrent(bar) || !PluginUiElementReflection.TryGetAbsoluteRect(bar.Address, out Vector2 barPos, out Vector2 barSize)
                 || barPos.X + barSize.X < 0 || barPos.Y + barSize.Y < 0 || barPos.X > display.X || barPos.Y > display.Y) continue;
             RemnantState? state = states.GetValueOrDefault(bar.EntityId);
-            if (state is { Activated: >= 3 }) continue;
+            if (state is { Locked: true }) continue;
             var plan = choices.GetValueOrDefault(bar.EntityId) ?? RemnantPlan.Unresolved;
             var best = plan.Estimated ? null : plan.Preferred.FirstOrDefault();
             for (int index = 0; index < bar.Sockets.Count; index++)
@@ -482,7 +511,7 @@ public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
                     DrawLabel(draw, center - new Vector2(textSize.X / 2, radius + textSize.Y + 5 - Settings.LabelOffset), label, color);
                 }
             }
-            if (Settings.ShowAdvice)
+            if (Settings.ShowAdvice && state.HasValue)
             {
                 RuneAdvice advice = RuneRecommendation.Evaluate(bar, state, Settings, plan);
                 DrawAdvice(draw, barPos, barSize, advice, bar.Sockets.Count, best != null && bar.Sockets.Any(socket => socket.Propagates && socket.Rune == null));
@@ -492,7 +521,7 @@ public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
 
     private void DrawRecipeGuide()
     {
-        if (focusedBar == null) return;
+        if (focusedBar == null || states.GetValueOrDefault(focusedBar.EntityId) is { Locked: true }) return;
         ImGui.SetNextWindowBgAlpha(.94f);
         ImGui.SetNextWindowPos(new Vector2(Math.Max(10, ImGui.GetIO().DisplaySize.X - 460), 180), ImGuiCond.FirstUseEver);
         if (ImGui.Begin("Runeshape propagation guide", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoInputs))
@@ -513,7 +542,7 @@ public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
             }
             if (focusedPlan.Preferred.Length == 0) ImGui.TextUnformatted(focusedPlan.Resolved ? "No enabled tier can occupy the gold slot." : recipeOpen ? "Matching offered recipes to this Remnant…" : "Open the Remnant list to confirm recipes.");
             RuneAdvice advice = RuneRecommendation.Evaluate(focusedBar, states.GetValueOrDefault(focusedBar.EntityId), Settings, focusedPlan);
-            if (Settings.ShowAdvice) ImGui.TextColored(advice.Preferred ? Settings.KeepColor : advice.Decision is RuneDecision.Reroll or RuneDecision.Rerolled ? Settings.RerollColor : Settings.ReviewColor, AdviceLabel(advice));
+            if (Settings.ShowAdvice && states.GetValueOrDefault(focusedBar.EntityId).HasValue) ImGui.TextColored(advice.Preferred ? Settings.KeepColor : advice.Decision is RuneDecision.Reroll or RuneDecision.Rerolled ? Settings.RerollColor : Settings.ReviewColor, AdviceLabel(advice));
         }
         ImGui.End();
     }
@@ -521,14 +550,15 @@ public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
     private void DrawRecipeMarkers()
     {
         var draw = ImGui.GetBackgroundDrawList();
+        if (focusedBar == null || states.GetValueOrDefault(focusedBar.EntityId) is { Locked: true }) return;
         foreach (var marker in recipeMarkers)
         {
             if (!reader.IsCurrent(marker) || !PluginUiElementReflection.TryGetAbsoluteRect(marker.Address, out Vector2 pos, out Vector2 size)) continue;
+            if (size.X < 14 || size.Y < 14 || size.X / size.Y is < .72f or > 1.38f) continue;
             RuneTier tier = Settings.TierFor(marker.Rune);
             if (!Settings.Shows(tier)) continue;
             uint color = ImGui.ColorConvertFloat4ToU32(Settings.Color(tier));
             draw.AddRect(pos - new Vector2(2), pos + size + new Vector2(2), color, 4, ImDrawFlags.None, 3);
-            DrawLabel(draw, pos - new Vector2(0, ImGui.GetTextLineHeight() + 2), $"{tier} {marker.Rune.Name} · GOLD #{marker.GoldIndex + 1}", color);
         }
     }
 
@@ -536,8 +566,8 @@ public sealed partial class RemnantRunesCore : PCore<RemnantRuneSettings>
     private static string AdviceLabel(RuneAdvice advice) => advice.Decision switch
         {
             RuneDecision.Keep => "KEEP", RuneDecision.Reroll => "REROLL",
-            RuneDecision.Rerolled => advice.Preferred ? "KEEP" : "PASS",
-            RuneDecision.Selected => advice.CurrentPreferred ? "KEEP" : advice.Preferred ? "CHANGE RECIPE" : "CHANGE / PASS",
+            RuneDecision.Rerolled => "LOCKED",
+            RuneDecision.Selected => "SELECTED",
             RuneDecision.Active => "ACTIVE", _ => "CHECK"
         };
 

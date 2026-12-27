@@ -125,8 +125,13 @@ internal sealed partial class RuneUiReader(IRemnantMemory memory)
                             var observed = slots.Select(slot => RuneCatalog.FromIcon(ReadTexture(slot, out _))).ToArray();
                             var exact = recipes.Where(recipe => recipe.Runes.Length == slots.Length && observed.Select((rune, index) => (rune, index))
                                 .All(pair => pair.rune == null || pair.rune == recipe.Runes[pair.index])).ToArray();
-                            if (observed.Any(rune => rune != null) && exact.Length > 0) recipes = exact;
+                            if (observed.Any(rune => rune != null))
+                            {
+                                if (exact.Length == 0) { scrollable = true; continue; }
+                                recipes = exact;
+                            }
                         }
+                        if (slots.Length == 0) scrollable = true; // Text alone cannot certify a full reroll decision.
                         rows.Add(new(candidate, text, recipes, slots));
                     }
                     if (rows.Count > best.Count)
@@ -156,8 +161,9 @@ internal sealed partial class RuneUiReader(IRemnantMemory memory)
             var cells = new List<(nint Address, float X, float Size, bool Icon)>();
             foreach (nint element in VisibleTree(parent, 180))
             {
-                if (element == parent || !PluginUiElementReflection.TryGetAbsoluteRect(element, out var pos, out var size)) continue;
+                if (element == parent || element == label || !PluginUiElementReflection.TryGetAbsoluteRect(element, out var pos, out var size)) continue;
                 bool icon = RuneCatalog.FromIcon(ReadTexture(element, out _)) != null;
+                if (!icon && !string.IsNullOrWhiteSpace(UiElementBase.ReadLabelText(element))) continue;
                 if (size.X < 14 || size.Y < 14 || size.X / size.Y is < .72f or > 1.38f || size.Y > Math.Max(65, labelSize.Y * 3.5f)) continue;
                 float x = pos.X + size.X / 2;
                 float rewardStart = labelPos.X + Math.Max(0, labelSize.X - 80);
@@ -166,7 +172,7 @@ internal sealed partial class RuneUiReader(IRemnantMemory memory)
                 if (duplicate < 0) cells.Add((element, x, size.X, icon));
                 else if (icon && !cells[duplicate].Icon || icon == cells[duplicate].Icon && size.X > cells[duplicate].Size) cells[duplicate] = (element, x, size.X, icon);
             }
-            if (cells.Count is >= 2 and <= 10 && cells.Count > best.Length)
+            if (cells.Count is >= 2 and <= 10 && cells.Any(cell => cell.Icon) && cells.Count > best.Length)
                 best = cells.OrderBy(cell => cell.X).Select(cell => cell.Address).ToArray();
             parent = data.ParentPtr;
         }
@@ -201,7 +207,8 @@ internal sealed partial class RuneUiReader(IRemnantMemory memory)
             && total is > 0 and <= 60 && placed >= 0 && placed <= total;
     }
 
-    internal bool IsCurrent(RecipeRuneMarker marker) => TryElement(marker.Address, out _)
+    internal bool IsCurrent(RecipeRuneMarker marker) => marker.Address != marker.RewardAddress && TryElement(marker.Address, out _)
+        && RuneCatalog.FromIcon(ReadTexture(marker.Address, out _)) == marker.Rune
         && TryElement(marker.RewardAddress, out _) && UiElementBase.ReadLabelText(marker.RewardAddress) == marker.RewardText;
     private IEnumerable<nint> VisibleTree(nint root, int limit, nint skip = 0, nint skipBranch = 0)
     {
