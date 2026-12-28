@@ -35,6 +35,13 @@ internal static class OceanOffers
     internal static IslandRumour? Resolve(string id) =>
         Keys.TryGetValue(id, out string? key) ? Entries.GetValueOrDefault(key) : null;
 
+    // Multiple region nodes can correspond to the same hint. Keep the node count
+    // separate from the rumour list the game chooses to expose.
+    internal static (IslandRumour Entry, int Nodes)[] GroupRegion(IReadOnlyList<IslandRumour> offers, IslandOptions options)
+        => offers.Where(options.Show).GroupBy(entry => entry.Key)
+            .Select(group => (Entry: group.First(), Nodes: group.Count()))
+            .OrderBy(row => Array.IndexOf(IslandRumours.Tiers, options.Tier(row.Entry))).ToArray();
+
     internal static IslandRumour? Best(IEnumerable<IslandRumour> offers, IslandOptions options)
     {
         IslandRumour? best = null;

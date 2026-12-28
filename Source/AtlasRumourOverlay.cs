@@ -260,7 +260,7 @@ public sealed partial class RemnantRunesCore
     private void DrawShipPreview()
     {
         if (hoveredRegion is not { } key) return;
-        if (placedRumours > 0 && rumourRows.Count > 0)
+        if (rumourRows.Count > 0)
         {
             // Only associate a live tooltip with its ship if the label belongs to that ship.
             var direct = rumourRows.Where(r => reader.InShip(r.Address, lastHoverShip)).Select(r => r.Entry).ToArray();
@@ -269,7 +269,8 @@ public sealed partial class RemnantRunesCore
         }
         if (!Settings.AtlasRumours.ShipPreview) return;
         IReadOnlyList<IslandRumour>? offers = oceanOffers.GetValueOrDefault(key);
-        if (offers == null && shipHints.TryGetValue(key, out var hint) && hint.Owner == lastHoverShip) offers = hint.Rows;
+        bool fromRegion = offers != null;
+        if (!fromRegion && shipHints.TryGetValue(key, out var hint) && hint.Owner == lastHoverShip) offers = hint.Rows;
         if (offers == null)
         {
             if (Environment.TickCount64 - hoverSince > 450)
@@ -279,17 +280,26 @@ public sealed partial class RemnantRunesCore
         var display = ImGui.GetIO().DisplaySize;
         var draw = ImGui.GetBackgroundDrawList();
         var opts = Settings.AtlasRumours;
+        var entries = fromRegion ? OceanOffers.GroupRegion(offers, opts)
+            : offers.Where(opts.Show).Select(entry => (Entry: entry, Nodes: 1)).ToArray();
+        if (entries.Length == 0) return;
+        var lines = entries.Select(row => (row.Entry, Text: $"{row.Entry.Hint}  {opts.Label(row.Entry)}"
+            + (row.Nodes > 1 ? $"  [{row.Nodes} nodes]" : ""))).ToArray();
+        string title = fromRegion ? $"ATLAS REGION  |  {entries.Length} types / {entries.Sum(x => x.Nodes)} nodes"
+            : "SHIP  |  Island Rumours";
+        float width = Math.Max(ImGui.CalcTextSize(title).X, lines.Max(row => ImGui.CalcTextSize(row.Text).X));
+        float pitch = ImGui.GetTextLineHeight() + 8;
+        float x = hoverPoint.X + 65;
+        if (x + width > display.X - 10) x = hoverPoint.X - width - 65;
+        x = Math.Max(7, x);
+        float top = Math.Clamp(hoverPoint.Y - 64, 20, Math.Max(20, display.Y - 10 - pitch * (lines.Length + 1)));
+        DrawLabel(draw, new(x, top), title, 0xFFECD9BF);
         int i = 0;
-        foreach (var entry in offers.Where(opts.Show).OrderBy(e => Array.IndexOf(IslandRumours.Tiers, opts.Tier(e))).Take(12))
+        foreach (var (entry, line) in lines)
         {
-            string line = $"{entry.Hint}  {opts.Label(entry)}";
-            var measure = ImGui.CalcTextSize(line);
-            float x = hoverPoint.X + 65;
-            if (x + measure.X > display.X - 10) x = hoverPoint.X - measure.X - 65;
-            float y = Math.Max(20, hoverPoint.Y - 64) + i * (measure.Y + 8);
-            if (y + measure.Y > display.Y - 6) break;
-            DrawLabel(draw, new(Math.Max(7, x), y), line, ImGui.ColorConvertFloat4ToU32(RumourColor(opts.Tier(entry))));
-            i++;
+            float y = top + ++i * pitch;
+            if (y + pitch > display.Y) break;
+            DrawLabel(draw, new(x, y), line, ImGui.ColorConvertFloat4ToU32(RumourColor(opts.Tier(entry))));
         }
     }
 
@@ -417,7 +427,7 @@ public sealed partial class RemnantRunesCore
         ImGui.SliderInt("Gap (px)", ref options.Gap, 0, 100);
         ImGui.SliderInt("Vertical offset (px)", ref options.OffsetY, -120, 120);
 
-        ImGui.TextWrapped("Gold rings mark S+ ships. Hover for the known islands. Visible rumour rows get individual labels.");
+        ImGui.TextWrapped("Atlas Region shows mapped nodes, including repeats. Only the game list confirms visible rumours.");
         ImGui.TextWrapped("Rune farm + reveals: the rune island, classic Expedition drops and the three leylines. Your tier overrides are kept.");
         if (ImGui.Button("Reset island tiers")) options.Overrides.Clear();
         ImGui.SameLine();
